@@ -27,6 +27,7 @@ first_time_sleep = 0.1
 accept_time_sleep = 0.01
 
 DNS_cache = {}
+DNS_cache_lock = threading.Lock()
 IP_DL_traffic = {}
 IP_UL_traffic = {}
 
@@ -68,11 +69,16 @@ class DnsOverFragment:
                 print('offline DNS -->', server_name, offline_ip)
             return offline_ip
 
-        cache_ip = DNS_cache.get(server_name, None)
-        if cache_ip is not None:
-            if is_logging:
-                print('cached DNS -->', server_name, cache_ip)
-            return cache_ip
+        now = time.monotonic()
+        with DNS_cache_lock:
+            cache_entry = DNS_cache.get(server_name)
+            if cache_entry is not None:
+                cache_ip, expires_at = cache_entry
+                if now < expires_at:
+                    if is_logging:
+                        print('cached DNS -->', server_name, cache_ip)
+                    return cache_ip
+                DNS_cache.pop(server_name, None)
 
         query_params = {
             'type': 'A',
@@ -97,7 +103,9 @@ class DnsOverFragment:
                 for x in answer_msg.answer:
                     if x.rdtype == dns.rdatatype.A:
                         resolved_ip = x[0].address
-                        DNS_cache[server_name] = resolved_ip
+                        ttl_seconds = max(1, int(x.ttl))
+                        with DNS_cache_lock:
+                            DNS_cache[server_name] = (resolved_ip, time.monotonic() + ttl_seconds)
                         if is_logging:
                             print("################# DNS Cache is : ####################")
                             print(DNS_cache)
