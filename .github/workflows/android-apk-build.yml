@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SILANGUARD_KEYSTORE_BASE64" || {
-            echo "::error::Add the four SILANGUARD signing secrets before building a distributable APK."
+            echo "::error::Configure the persistent signing keystore secrets before publishing."
             exit 1
           }
           KEYSTORE_PATH="$RUNNER_TEMP/silangard-release.jks"
@@ -58,53 +58,62 @@ jobs:
           python -m pip install --disable-pip-version-check dnspython requests
           PYTHONPATH=app/src/main/python python -m unittest discover -s app/src/test/python -v
 
-      - name: Build debug APK with stable signing key
+      - name: Build optimized split APKs
         env:
           SILANGUARD_KEYSTORE_PASSWORD: ${{ secrets.SILANGUARD_KEYSTORE_PASSWORD }}
           SILANGUARD_KEY_ALIAS: ${{ secrets.SILANGUARD_KEY_ALIAS }}
           SILANGUARD_KEY_PASSWORD: ${{ secrets.SILANGUARD_KEY_PASSWORD }}
+        shell: bash
         run: |
           set -euo pipefail
           test -n "$SILANGUARD_KEYSTORE_PASSWORD"
           test -n "$SILANGUARD_KEY_ALIAS"
           test -n "$SILANGUARD_KEY_PASSWORD"
           chmod +x ./gradlew
-          ./gradlew --no-daemon clean assembleDebug
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          APK_NAME="SilanGuard-v1.0.40-build${GITHUB_RUN_NUMBER}.apk"
-          cp "$APK" "app/build/outputs/apk/debug/$APK_NAME"
-          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon clean testDebugUnitTest assembleRelease
+          shopt -s nullglob
+          outputs=(app/build/outputs/apk/release/app-*-release.apk)
+          test "${#outputs[@]}" -eq 4 || {
+            echo "::error::Expected four ABI-specific APKs, found ${#outputs[@]}."
+            ls -lah app/build/outputs/apk/release/ || true
+            exit 1
+          }
+          for apk in "${outputs[@]}"; do
+            abi="$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')"
+            cp "$apk" "app/build/outputs/apk/release/SilanGuard-v1.0.41-${abi}-build${GITHUB_RUN_NUMBER}.apk"
+          done
 
-      - name: Verify APK package, version, alignment, and persistent signature
-        env:
-          SILANGUARD_KEYSTORE_PASSWORD: ${{ secrets.SILANGUARD_KEYSTORE_PASSWORD }}
-          SILANGUARD_KEY_ALIAS: ${{ secrets.SILANGUARD_KEY_ALIAS }}
+      - name: Verify package, version, alignment, signature, and APK sizes
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/$APK_NAME"
-          test -s "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -F "package: name='ir.silan.guard.guard' versionCode='40' versionName='1.0.40'"
-          "$BUILD_TOOLS/zipalign" -c -v 4 "$APK"
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
-          sha256sum "$APK"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/SilanGuard-v1.0.41-*-build${GITHUB_RUN_NUMBER}.apk)
+          test "${#apks[@]}" -eq 4
+          for apk in "${apks[@]}"; do
+            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='41' versionName='1.0.41'"
+            "$BUILD_TOOLS/zipalign" -c -v 4 "$apk"
+            "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
+            sha256sum "$apk"
+            du -h "$apk"
+          done
 
-      - name: Upload versioned APK artifact
+      - name: Upload versioned ABI APKs
         uses: actions/upload-artifact@v4
         with:
-          name: SilanGuard-v1.0.40-build${{ github.run_number }}
-          path: app/build/outputs/apk/debug/${{ env.APK_NAME }}
+          name: SilanGuard-v1.0.41-ABI-build${{ github.run_number }}
+          path: app/build/outputs/apk/release/SilanGuard-v1.0.41-*-build${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish direct versioned APK download
+      - name: Publish direct versioned ABI APK downloads
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: silangard-v1.0.40-build${{ github.run_number }}
-          name: SilanGuard v1.0.40 (build ${{ github.run_number }})
+          tag_name: silangard-v1.0.41-build${{ github.run_number }}
+          name: SilanGuard v1.0.41 — ABI-specific APKs (build ${{ github.run_number }})
           prerelease: true
           make_latest: false
-          files: app/build/outputs/apk/debug/${{ env.APK_NAME }}
+          files: app/build/outputs/apk/release/SilanGuard-v1.0.41-*-build${{ github.run_number }}.apk
           fail_on_unmatched_files: true
           overwrite_files: true
