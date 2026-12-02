@@ -223,3 +223,22 @@ When continuing this project in a future conversation:
 - Commit: `a3d2f1cc81555a60fd54c3b268b94107e66705c7`.
 - Current DNS scope remains A-record only. AAAA/IPv6 resolution and dual-stack behavior remain outstanding.
 - This code change is committed; unit tests and runtime verification are still pending.
+
+
+### 2026-12-02 — VPN service lifecycle follow-up
+- Re-read the current service, adapter, controller, manifest, and UI state code before editing.
+- Confirmed a concrete lifecycle flaw: the previous service called `startVpn()` from `onCreate()`, before inspecting the requested action. A stop command could therefore cause a startup attempt first.
+- Reworked `VpnService.kt` so:
+  - `onCreate()` does not implicitly start the tunnel.
+  - Only the explicit `start_action` starts the VPN; `stop_action` stops and releases it; unknown/null actions do not start it.
+  - Start is idempotent while an interface is established or startup is in progress.
+  - VPN permission is checked before attempting establishment.
+  - Foreground notification is ongoing and established before interface setup.
+  - A null result from `Builder.establish()` is treated as a real startup failure.
+  - The interface is established before starting the Python proxy adapter, avoiding a proxy worker being started when interface establishment itself fails.
+  - Startup failures release the interface, stop the adapter, remove foreground state, and stop this service instance without terminating the application process.
+  - `onDestroy()` releases the service resources.
+- Commit: `d588e81df4edb8863c963ecf19c25f8f66260b01`.
+- The new service source has been fetched back from GitHub to confirm the committed contents.
+- Verification is pending: CI has not yet reported a run for this exact commit. Previous successful runs cover earlier commits, not this latest service revision.
+- Follow-up test needs: rapid repeated start/stop commands, stop during startup, revoked VPN permission, null establish result, Python engine startup failure, and service destruction. Device-level tests are still required.
