@@ -148,3 +148,21 @@ When continuing this project in a future conversation:
   - `send_data_in_fragment()` assumes the payload is long enough for `random.sample(range(1, l_data - 1), num_fragment - 1)`; short payloads can fail.
   - The upstream/downstream handlers close sockets in broad exception paths but need coordinated half-close and cleanup behavior.
 - CI workflow is configured, but a successful baseline build for the current latest commit has not yet been verified.
+
+### 2026-12-02 — Product name and Android application ID updated
+- User requested the visible app name **سیلانگارد (SilanGuard)** and exact Android application ID **`ir.silan.guard.guard`**.
+- Updated `app/build.gradle` applicationId to `ir.silan.guard.guard`. Kept the Kotlin `namespace` and source package `dev.mahdisml.webimmortalguards` unchanged intentionally to avoid a broad package/import/resource migration; Android's application ID is independent from the source namespace.
+- Updated `Strings.kt`: app name, greeting description, home image description, package constant, and service action identifiers.
+- Updated Android launcher label in `app/src/main/res/values/strings.xml` to **سیلانگارد**.
+- Updated the instrumentation test to expect `ir.silan.guard.guard`.
+- Updated README branding and package references.
+- Commits for this change are on the working branch only. No changes were made to `master`.
+- Build and tests for the renamed application are not yet confirmed. The current GitHub Actions run must be checked; if the rename commit has no run, trigger or push a follow-up documentation update to start CI.
+- Important compatibility note: changing applicationId means Android treats this as a different installed app from the old package ID. Existing app data and update continuity from the old package will not automatically carry over.
+- Before APK delivery, verify manifest merger/package identity, build, tests, installability, and update behavior. Do not describe an APK as ready until a successful artifact is confirmed.
+
+## Resume next
+1. Verify latest branch head and CI run for the latest commit.
+2. Fix any build/test errors caused by the identity change.
+3. Check whether any remaining hard-coded old application ID references affect runtime or docs.
+4. Continue the networking/service lifecycle fixes from the earlier review.
