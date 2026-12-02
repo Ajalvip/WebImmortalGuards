@@ -138,3 +138,13 @@ When continuing this project in a future conversation:
 2. Verify the working branch and compare it with `master`.
 3. Establish a clean baseline Android build and test result using the repository workflow.
 4. Implement service lifecycle and Python shutdown in a coordinated, testable way before adding new protocol engines.
+
+
+### 2026-12-02 — CI and branch baseline review
+- Read `.github/workflows/android-apk-build.yml`: it builds `assembleDebug` on pushes to the working branch or manual dispatch and uploads the debug APK as a 30-day artifact.
+- Compared `ci/android-apk-build-20261202` against `master`: working branch is 4 commits ahead and 0 behind at the time of comparison. The reported diff from master contains the branch-specific Android build workflow and this progress log; no application source files differ from master at this checkpoint.
+- Additional Python review findings:
+  - `ThreadedServer.listen()` has no stop event or coordinated socket close; shutdown needs an explicit lifecycle path.
+  - `send_data_in_fragment()` assumes the payload is long enough for `random.sample(range(1, l_data - 1), num_fragment - 1)`; short payloads can fail.
+  - The upstream/downstream handlers close sockets in broad exception paths but need coordinated half-close and cleanup behavior.
+- CI workflow is configured, but a successful baseline build for the current latest commit has not yet been verified.
