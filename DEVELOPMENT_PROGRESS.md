@@ -285,3 +285,26 @@ When continuing this project in a future conversation:
 3. Add focused tests for DNS cache TTL and DoH timeout behavior.
 4. Review the current DNS/proxy architecture for actual IPv6 support requirements before implementing AAAA; the current outbound socket is IPv4-only.
 5. Continue service lifecycle tests and evaluate maintained protocol engines only after the current proxy test gate is green.
+
+
+### 2026-12-02 — CI verification completed: CONNECT validation gate
+- Latest branch head: `bcc31cafc09a63302809988d5804a452f79c1448`.
+- GitHub Actions run `46913097670` (run #35) completed with conclusion `success`.
+- Confirmed successful workflow steps:
+  - Python setup and `Run Python proxy unit tests`.
+  - Clean Android debug APK build.
+  - Application ID, zip alignment, and APK signature verification.
+  - Direct APK artifact upload and prerelease publication.
+- Artifact: `SilanGuard-debug-apk`, artifact ID `15624671400`, SHA-256 `caeb1479669defd2007c200a252fe30b4493a6a97d58f10069171a5db22d8b05`, expires 2027-01-01.
+- Direct APK release: `silangard-debug-35`; asset `app-debug.apk`, 63,422,326 bytes, SHA-256 `9788bdf5890519e7ce4d90fee94569a56e4cfda1d1db73942682e1b82a1bc390`.
+- Download URL: https://github.com/Ajalvip/WebImmortalGuards/releases/download/silangard-debug-35/app-debug.apk
+- Branch comparison confirms working branch is 35 commits ahead of `master`, 0 commits behind; `master` head remains `ccb44b803b534e15be551ad0304406d6f7768573`.
+- The earlier run `46912868689` failed on the domain test because of a CRLF framing issue. The corrected current head passed the Python test step and all subsequent workflow steps. The failure was not ignored; the corrected run is the verified result.
+- This confirms CI build and static package/signature checks only. It does not constitute on-device runtime verification of all proxy behavior or production readiness.
+
+## Updated immediate next actions
+1. Add deterministic tests for DNS cache TTL, including expiry and cache refresh behavior.
+2. Add tests for DoH timeout/error handling using mocked requests; do not make real external network calls in unit tests.
+3. Review Android service lifecycle and proxy shutdown behavior under repeated start/stop.
+4. Evaluate maintained protocol engines and their licensing, Android compatibility, security posture, and actual integration requirements before adding any protocol selector or server list.
+5. Keep all work on `ci/android-apk-build-20261202`; do not merge to `master` without explicit approval.
