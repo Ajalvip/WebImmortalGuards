@@ -308,3 +308,28 @@ When continuing this project in a future conversation:
 3. Review Android service lifecycle and proxy shutdown behavior under repeated start/stop.
 4. Evaluate maintained protocol engines and their licensing, Android compatibility, security posture, and actual integration requirements before adding any protocol selector or server list.
 5. Keep all work on `ci/android-apk-build-20261202`; do not merge to `master` without explicit approval.
+
+
+### 2026-12-02 — Foreground VPN service persistence fix
+- User reported that enabling the connection and leaving the app caused the connection to stop.
+- Reviewed the current Android service, adapter, controller, manifest, and UI call path.
+- Confirmed the service returned `START_NOT_STICKY`, so Android was not asked to recreate it after an unexpected service-process death. The service also did not persist the user's requested connection state.
+- Updated `app/src/main/java/dev/mahdisml/webimmortalguards/net/VpnService.kt`:
+  - Changed successful start handling to return `START_STICKY`.
+  - On a null restart intent, restore the VPN only if the user had explicitly requested the connection.
+  - Persist the requested state in private app preferences before tunnel setup, using a synchronous commit to reduce the chance of losing the intent during abrupt process death.
+  - Clear the requested state on explicit disconnect and startup failure.
+  - Preserve the requested state in `onDestroy()` so a system-driven recreation can restore it.
+  - Added `onTaskRemoved()` logging and deliberately does not stop the foreground service when the app is removed from Recents.
+- Commits:
+  - `cfae3c0bfd6d7ee2ab408c961cdba40f4753bf68` — sticky foreground service and persisted connection request.
+  - `db1168e16ef0f7d39e77780e423ae216ae920d69` — persist start intent before tunnel setup.
+- Important limits: Android force-stop, user force-stop from system settings, VPN permission revocation, OEM battery/task-killer policies, or a device reboot are not guaranteed to preserve an active VPN. This patch targets ordinary app-task dismissal and Android-managed service-process recreation; it does not claim reboot persistence.
+- Verification pending: inspect CI compile/package results, then test on a physical Android device by enabling the service, leaving the app/clearing it from Recents, and confirming the ongoing VPN notification and connectivity remain. Also test explicit disconnect to ensure the service does not restart.
+- Do not claim the issue is fully resolved until device-level verification is reported.
+
+## Updated immediate next actions
+1. Confirm the latest GitHub Actions run builds the sticky-service change and passes Python tests and APK verification.
+2. Ask the user to test ordinary app exit and Recents swipe on their Android device; capture exact behavior if it still disconnects.
+3. Add a focused Android service lifecycle test where feasible, including null-intent sticky recreation and explicit stop.
+4. Continue DNS cache TTL and DoH timeout tests after this lifecycle fix is validated.
