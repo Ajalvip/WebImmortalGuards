@@ -257,3 +257,31 @@ When continuing this project in a future conversation:
 - Workflow now also uploads the APK artifact with a clear name and publishes the standalone APK as a prerelease asset, so the user can download the actual `.apk` file directly.
 - Scope remains limited to this repository and the dedicated branch; `master` and other repositories are not modified.
 - Verification of this workflow change and the new direct APK asset is pending the next GitHub Actions run.
+
+
+### 2026-12-02 — Phase 1 follow-up: CONNECT validation and Python unit-test gate
+- Hardened `app/src/main/python/smlwb.py` HTTP CONNECT parsing:
+  - Parses the first request line as ASCII bytes rather than converting the entire byte payload with `str()`.
+  - Requires the CONNECT method, a valid HTTP version token, a non-empty host, and a numeric TCP port in range 1–65535.
+  - Rejects malformed authorities, user-info syntax, and IPv6 literals for now because the current upstream socket is IPv4-only.
+  - Returns an HTTP 400 response and closes the client socket for malformed CONNECT requests.
+  - Handles an empty client read without attempting to parse it.
+- Added `app/src/test/python/test_smlwb.py` with unit tests for valid domain/IPv4 authorities, invalid methods, missing/non-numeric/out-of-range ports, unsupported IPv6 literals, and short/empty fragmentation payloads.
+- Updated `.github/workflows/android-apk-build.yml` to install Python test dependencies and run the Python unit-test suite before the Android APK build.
+- Commits (working branch only):
+  - `e12b2d7804bbba53bbaab47c68152a8311983ed8` — initial CONNECT parser hardening.
+  - `7927b3716d003dbe2a3b50ca5c410722a3b4bf1e` — add Python unit tests.
+  - `c19ba7d4f9353f08b1699b58585ea71fe4be826b` — add Python test step to CI.
+  - `6831c3b8e825ab1afce77e6442ada03a9b6e7569` — correct CRLF parsing in CONNECT parser.
+  - `84b623a7732504e973ff5a5023a6ba8f39057f5b` — correct test import path and request framing.
+  - `c0817ee764db24e39a06ac08886c8b2ceadc1c04` — finalize parser CRLF delimiter.
+  - `1ddf8465b176484f17ab6810037114d5c32ceac5` — finalize test CRLF request bytes.
+- Latest CI run for the current source/test head: `46912916459`; at the time of this log update it is still running through Android NDK setup. Python unit-test result, Android build, APK verification, and release upload are therefore pending.
+- The CONNECT parser explicitly does not add a new tunnel protocol or IPv6 support; it validates the existing IPv4 proxy request format only.
+
+## Updated immediate next actions
+1. Confirm CI run `46912916459` completes and inspect the Python unit-test step before trusting the parser change.
+2. If tests fail, fix the failure and rerun CI; do not publish the build as verified.
+3. Add focused tests for DNS cache TTL and DoH timeout behavior.
+4. Review the current DNS/proxy architecture for actual IPv6 support requirements before implementing AAAA; the current outbound socket is IPv4-only.
+5. Continue service lifecycle tests and evaluate maintained protocol engines only after the current proxy test gate is green.
