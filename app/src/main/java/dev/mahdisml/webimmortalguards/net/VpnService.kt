@@ -30,6 +30,18 @@ class VpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     @Volatile private var starting = false
 
+    private val statePreferences by lazy {
+        getSharedPreferences("silangard_vpn_state", MODE_PRIVATE)
+    }
+
+    private fun setConnectionRequested(requested: Boolean) {
+        statePreferences.edit().putBoolean("connection_requested", requested).apply()
+    }
+
+    private fun isConnectionRequested(): Boolean {
+        return statePreferences.getBoolean("connection_requested", false)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Do not start the tunnel here. The incoming command decides the action.
@@ -39,23 +51,48 @@ class VpnService : VpnService() {
         when (intent?.action) {
             start_action -> startVpn(startId)
             stop_action -> {
-                stopVpn()
+                setConnectionRequested(false)
+                stopVpn(clearRequestedState = false)
                 stopSelfResult(startId)
+                return START_NOT_STICKY
             }
-            else -> stopSelfResult(startId)
+            null -> {
+                // Android may recreate a sticky foreground service after process death.
+                // Restore only if the user had explicitly enabled the connection.
+                if (isConnectionRequested()) {
+                    Log.i("SilanGuard", "Restoring VPN service after system process restart")
+                    startVpn(startId)
+                } else {
+                    stopSelfResult(startId)
+                    return START_NOT_STICKY
+                }
+            }
+            else -> {
+                stopSelfResult(startId)
+                return START_NOT_STICKY
+            }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Removing the activity from Recents is not an explicit disconnect request.
+        // Keep the foreground VPN service running.
+        Log.i("SilanGuard", "App task removed; keeping VPN foreground service active")
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
-        stopVpn()
+        // Preserve the user's requested state so START_STICKY can restore the service.
+        stopVpn(clearRequestedState = false)
         super.onDestroy()
     }
 
     @Synchronized
-    private fun stopVpn() {
+    private fun stopVpn(clearRequestedState: Boolean = true) {
+        if (clearRequestedState) setConnectionRequested(false)
         starting = false
         vpnAdapter.stop()
 
@@ -126,9 +163,11 @@ class VpnService : VpnService() {
 
             vpnInterface = establishedInterface
             vpnAdapter.start()
+            setConnectionRequested(true)
             starting = false
         } catch (error: Exception) {
             Log.e("SilanGuard", "VPN service startup failed", error)
+            setConnectionRequested(false)
             vpnAdapter.stop()
             try {
                 vpnInterface?.close()
