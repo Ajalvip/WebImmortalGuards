@@ -19,8 +19,8 @@ android {
         applicationId "ir.silan.guard.guard"
         minSdk 29
         targetSdk 33
-        versionCode 40
-        versionName "1.0.40"
+        versionCode 41
+        versionName "1.0.41"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -41,6 +41,17 @@ android {
         }
     }
 
+    // Package native/Python runtime libraries only for the target CPU architecture.
+    // Every supported ABI gets its own APK; no app feature or protocol code is removed.
+    splits {
+        abi {
+            enable true
+            reset()
+            include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            universalApk false
+        }
+    }
+
     signingConfigs {
         stable {
             if (stableSigningConfigured) {
@@ -54,8 +65,6 @@ android {
 
     buildTypes {
         debug {
-            // CI supplies the persistent release key. Local debug builds may use
-            // Android's default debug key when no release key is configured.
             if (stableSigningConfigured) {
                 signingConfig signingConfigs.stable
             }
@@ -88,7 +97,6 @@ android {
 }
 
 dependencies {
-
     implementation 'androidx.core:core-ktx:1.10.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.1'
     implementation 'androidx.activity:activity-compose:1.7.1'
@@ -97,7 +105,10 @@ dependencies {
     implementation 'androidx.compose.ui:ui-graphics'
     implementation 'androidx.compose.ui:ui-tooling-preview'
     implementation 'androidx.compose.material3:material3'
-    implementation 'androidx.core:core-ktx:1.10.1'
+    implementation("androidx.datastore:datastore-preferences:1.0.0")
+    implementation 'androidx.core:core-splashscreen:1.0.1'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.6.1'
+
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
@@ -105,11 +116,4 @@ dependencies {
     androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
     debugImplementation 'androidx.compose.ui:ui-tooling'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
-
-    //core
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
-
-    implementation 'androidx.core:core-splashscreen:1.0.1'
-    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.6.1'
-
 }
