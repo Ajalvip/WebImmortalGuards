@@ -333,3 +333,34 @@ When continuing this project in a future conversation:
 2. Ask the user to test ordinary app exit and Recents swipe on their Android device; capture exact behavior if it still disconnects.
 3. Add a focused Android service lifecycle test where feasible, including null-intent sticky recreation and explicit stop.
 4. Continue DNS cache TTL and DoH timeout tests after this lifecycle fix is validated.
+
+
+### 2026-12-02 — User-reported disconnect persists; versioned APK and stable signing policy
+- User confirmed that the VPN-like connection still starts and then disconnects. Release 39 must not be described as a verified fix. The issue remains open and requires device-specific diagnostics; CI success alone cannot establish that the foreground service and local proxy remain alive on the user's phone.
+- Rechecked the release signing identity from GitHub Actions logs:
+  - Build 35 certificate SHA-256: `26ad5288580aef22942cc5f482da317bfa6166eefc3e382666ccc21b4ddc3d8e`.
+  - Build 39 certificate SHA-256: `7cfc0fe4f32b9064d4e54059d179865c6f7b70a183a70f6bf0f0a02303a3801e`.
+  - The certificates differ, confirming that the previous hosted-runner debug signing identity was not stable across builds.
+  - The private key used for build 39 was not preserved as a repository artifact; the APK certificate alone cannot be used to recover its private key. A first installation with a newly established stable signing key will therefore require a one-time uninstall/reinstall if the device currently has build 39 installed. After that migration, all future builds must reuse exactly the same private key.
+- Updated `app/build.gradle`:
+  - Bumped Android `versionCode` to 40 and `versionName` to `1.0.40`.
+  - Added an explicit stable signing configuration driven by environment variables. CI will sign debug and release builds with the same stable key when configured; local debug builds retain the normal debug key if no stable key is provided.
+- Updated `Strings.kt` displayed version constants to 40 / 1.0.40.
+- Updated `.github/workflows/android-apk-build.yml`:
+  - Requires repository Actions secrets `SILANGUARD_KEYSTORE_BASE64`, `SILANGUARD_KEYSTORE_PASSWORD`, `SILANGUARD_KEY_ALIAS`, and `SILANGUARD_KEY_PASSWORD`.
+  - Decodes the keystore only into the ephemeral runner temp directory; no private key is committed.
+  - Verifies package ID, versionCode/versionName, alignment, and APK signature.
+  - Publishes a version-tagged APK filename: `SilanGuard-v1.0.40-build<run-number>.apk`.
+  - The build intentionally fails before APK publication if the stable signing secrets are absent. This prevents silently publishing another APK that cannot update the installed app.
+- Changes were made only on `ci/android-apk-build-20261202`. `master` remains at `ccb44b803b534e15be551ad0304406d6f7768573`.
+- Current branch head at this checkpoint: `e531484e300b6cb2b46a60d185a56d0b2abd64d8`.
+- CI runs triggered by the three file commits are still in progress at the time of this log update. A successful signed distributable APK is not yet available because the stable signing secrets have not been confirmed/configured.
+- Next required action from the repository owner: create one long-lived Android signing keystore and add the four secrets above in GitHub repository Settings → Secrets and variables → Actions. Keep a secure offline backup of the keystore and passwords; never commit them.
+- Next connection-debug action: obtain Android device model/version and a short logcat capture around the disconnect. Specifically inspect SilanGuard/VpnService/Python proxy exceptions and whether the ongoing VPN notification disappears at the same moment. Do not claim the disconnect is fixed until a physical-device retest confirms it.
+
+## Updated immediate next actions
+1. Configure the persistent signing keystore secrets; then inspect CI run and publish the versioned APK.
+2. Resolve the connection drop using device-specific service/proxy logs; distinguish notification/service death from proxy listener or upstream DNS/connect failures.
+3. Add a service-health signal so the UI distinguishes Android VPN interface establishment from Python proxy readiness and ongoing health.
+4. Continue DNS cache/DoH tests and evaluate protocol engines only after the current networking lifecycle is reliable.
+5. Keep all work on `ci/android-apk-build-20261202`; do not merge to `master` without explicit approval.
