@@ -325,9 +325,14 @@ def send_data_in_fragment(data, sock):
         print('----------finish------------')
 
 
+def reset():
+    global server_instance
+    if server_instance is None:
+        stop_event.clear()
+
+
 def main():
     global server_instance
-    stop_event.clear()
     print("Now listening at: 127.0.0.1:" + str(listen_PORT))
     server_instance = ThreadedServer('', listen_PORT)
     try:
