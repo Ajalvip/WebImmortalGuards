@@ -36,6 +36,22 @@ active_sockets_lock = threading.Lock()
 server_instance = None
 
 
+def register_socket(sock):
+    with active_sockets_lock:
+        active_sockets.add(sock)
+
+
+def close_tracked_socket(sock):
+    if sock is None:
+        return
+    with active_sockets_lock:
+        active_sockets.discard(sock)
+    try:
+        sock.close()
+    except Exception:
+        pass
+
+
 class DnsOverFragment:
     def __init__(self):
         self.url = DNS_url
@@ -126,8 +142,8 @@ def my_downstream(backend_sock, client_sock):
 
         except Exception as e:
             time.sleep(2)
-            backend_sock.close()
-            client_sock.close()
+            close_tracked_socket(backend_sock)
+            close_tracked_socket(client_sock)
             return False
 
 
@@ -162,8 +178,7 @@ class ThreadedServer(object):
                 raise
 
             client_sock.settimeout(my_socket_timeout)
-            with active_sockets_lock:
-                active_sockets.add(client_sock)
+            register_socket(client_sock)
 
             thread_up = threading.Thread(target=self.my_upstream, args=(client_sock,))
             thread_up.daemon = True
@@ -205,7 +220,7 @@ class ThreadedServer(object):
                 print('redirect http to HTTPS', q_url)
             response_data = 'HTTP/1.1 302 Found\r\nLocation: ' + q_url + '\r\nProxy-agent: MyProxy/1.0\r\n\r\n'
             client_socket.sendall(response_data.encode())
-            client_socket.close()
+            close_tracked_socket(client_socket)
             return None
         else:
             if is_logging:
@@ -222,6 +237,7 @@ class ThreadedServer(object):
             server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server_socket.settimeout(my_socket_timeout)
             server_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            register_socket(server_socket)
             try:
                 socket.inet_aton(server_name)
                 server_ip = server_name
@@ -237,8 +253,8 @@ class ThreadedServer(object):
                 print(repr(e))
             response_data = b'HTTP/1.1 502 Bad Gateway\r\nProxy-agent: MyProxy/1.0\r\n\r\n'
             client_socket.sendall(response_data)
-            client_socket.close()
-            server_socket.close()
+            close_tracked_socket(client_socket)
+            close_tracked_socket(server_socket)
             return None
 
     def my_upstream(self, client_sock):
@@ -246,7 +262,7 @@ class ThreadedServer(object):
         backend_sock = self.handle_client_request(client_sock)
 
         if backend_sock is None:
-            client_sock.close()
+            close_tracked_socket(client_sock)
             return False
 
         this_ip = backend_sock.getpeername()[0]
@@ -281,8 +297,8 @@ class ThreadedServer(object):
 
             except Exception as e:
                 time.sleep(2)
-                client_sock.close()
-                backend_sock.close()
+                close_tracked_socket(client_sock)
+                close_tracked_socket(backend_sock)
                 return False
 
 
