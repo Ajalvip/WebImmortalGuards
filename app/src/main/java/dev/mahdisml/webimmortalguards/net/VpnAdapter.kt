@@ -33,6 +33,7 @@ class VpnAdapter {
                 val module = Python.getInstance().getModule("smlwb")
                 val shouldStart = synchronized(this@VpnAdapter) {
                     if (generation == runGeneration) {
+                        module.callAttr("reset")
                         pythonModule = module
                         true
                     } else {
