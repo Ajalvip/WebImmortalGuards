@@ -109,3 +109,32 @@ When continuing this project in a future conversation:
 - Baseline build: not yet verified in this session.
 - Tests: not yet run in this session.
 - APK for the new feature set: not yet built.
+
+
+### 2026-12-02 — Source inventory and first-pass review
+- Enumerated the repository tree on the working branch.
+- Confirmed the application source layout: `MainActivity.kt`, `MainViewModel.kt`, `VpnService.kt`, `VpnAdapter.kt`, `VpnController.kt`, `AppCore.kt`, `Chayi.kt`, and `smlwb.py`.
+- First-pass issues requiring verification/fixes:
+  - `VpnService.startVpn()` calls `exitProcess(0)` on any startup exception, which can terminate the entire app process instead of reporting/recovering from a service error.
+  - `VpnAdapter.stop()` cancels a coroutine and clears references, but the Python `main()` call is blocking; coroutine cancellation alone may not stop Python threads or listening sockets.
+  - The Python proxy uses an unbounded accept loop and daemon worker threads without a coordinated shutdown mechanism.
+  - DNS cache entries are stored without TTL/expiry metadata.
+  - DNS resolution currently requests A records only; IPv6/AAAA behavior is not implemented in the inspected resolver path.
+  - `requests.get()` in the DoH query path has no explicit request timeout in the inspected code.
+  - HTTP CONNECT parsing and socket cleanup paths need more robust validation and tests.
+- These are code-review findings from the inspected source; runtime impact still needs baseline tests.
+- No application source files have been modified yet. The only repository change so far is this progress log.
+
+## Current status (updated)
+- Progress tracking: committed.
+- Repository inventory: completed for the current tree.
+- First-pass source review: started; key networking/service risks recorded above.
+- Source changes: not yet started.
+- Baseline build/tests: not yet verified.
+- APK for the new feature set: not yet built.
+
+## Immediate next actions
+1. Inspect the remainder of `smlwb.py`, settings, resources, and CI workflow.
+2. Verify the working branch and compare it with `master`.
+3. Establish a clean baseline Android build and test result using the repository workflow.
+4. Implement service lifecycle and Python shutdown in a coordinated, testable way before adding new protocol engines.
