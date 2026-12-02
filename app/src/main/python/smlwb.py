@@ -227,12 +227,13 @@ class ThreadedServer(object):
                 print('Unknown Method', str(data[:10]))
             response_data = b'HTTP/1.1 400 Bad Request\r\nProxy-agent: MyProxy/1.0\r\n\r\n'
             client_socket.sendall(response_data)
-            client_socket.close()
+            close_tracked_socket(client_socket)
             return None
 
         if is_logging:
             print(server_name, '-->', server_port)
 
+        server_socket = None
         try:
             server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server_socket.settimeout(my_socket_timeout)
@@ -304,7 +305,12 @@ class ThreadedServer(object):
 
 def send_data_in_fragment(data, sock):
     l_data = len(data)
-    indices = random.sample(range(1, l_data - 1), num_fragment - 1)
+    if l_data <= 2 or num_fragment <= 1:
+        sock.sendall(data)
+        return
+
+    fragment_count = min(num_fragment, l_data - 1)
+    indices = random.sample(range(1, l_data - 1), fragment_count - 1)
     indices.sort()
 
     i_pre = 0
