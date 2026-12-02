@@ -22,6 +22,7 @@ import dev.mahdisml.webimmortalguards.Strings.channel_id
 import dev.mahdisml.webimmortalguards.Strings.home_text_on
 import dev.mahdisml.webimmortalguards.Strings.package_name
 import dev.mahdisml.webimmortalguards.Strings.stop_action
+import dev.mahdisml.webimmortalguards.Strings.start_action
 import dev.mahdisml.webimmortalguards.Strings.vpn_address
 import java.io.IOException
 
@@ -37,14 +38,14 @@ class VpnService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent != null){
-            intent.action?.let {
-                if (it == stop_action){
-                    stopVpn()
-                }
+        when (intent?.action) {
+            stop_action -> {
+                stopVpn()
+                return START_NOT_STICKY
             }
+            start_action -> startVpn()
         }
-        return super.onStartCommand(intent, flags, startId)
+        return START_NOT_STICKY
     }
     override fun onBind(intent: Intent?): IBinder? {
         return null
@@ -112,6 +113,9 @@ class VpnService : VpnService() {
                 builder.addDnsServer("8.8.8.8")
 
                 vpnInterface = builder.setSession(app_name).establish()
+                if (vpnInterface == null) {
+                    throw IllegalStateException("Android did not establish the VPN interface")
+                }
             }
         } catch (e: Exception) {
             Log.e("SilanGuard", "VPN service startup failed", e)
