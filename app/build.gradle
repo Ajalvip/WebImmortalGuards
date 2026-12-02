@@ -4,6 +4,13 @@ plugins {
     id 'com.chaquo.python'
 }
 
+def stableSigningConfigured = [
+    System.getenv('SILANGUARD_KEYSTORE_PATH'),
+    System.getenv('SILANGUARD_KEYSTORE_PASSWORD'),
+    System.getenv('SILANGUARD_KEY_ALIAS'),
+    System.getenv('SILANGUARD_KEY_PASSWORD')
+].every { value -> value != null && !value.isBlank() }
+
 android {
     namespace 'dev.mahdisml.webimmortalguards'
     compileSdk 33
@@ -12,8 +19,8 @@ android {
         applicationId "ir.silan.guard.guard"
         minSdk 29
         targetSdk 33
-        versionCode 1
-        versionName "1.0"
+        versionCode 40
+        versionName "1.0.40"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -34,8 +41,27 @@ android {
         }
     }
 
+    signingConfigs {
+        stable {
+            if (stableSigningConfigured) {
+                storeFile file(System.getenv('SILANGUARD_KEYSTORE_PATH'))
+                storePassword System.getenv('SILANGUARD_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SILANGUARD_KEY_ALIAS')
+                keyPassword System.getenv('SILANGUARD_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // CI supplies the persistent release key. Local debug builds may use
+            // Android's default debug key when no release key is configured.
+            if (stableSigningConfigured) {
+                signingConfig signingConfigs.stable
+            }
+        }
         release {
+            signingConfig signingConfigs.stable
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -85,8 +111,5 @@ dependencies {
 
     implementation 'androidx.core:core-splashscreen:1.0.1'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.6.1'
-
-
-
 
 }
