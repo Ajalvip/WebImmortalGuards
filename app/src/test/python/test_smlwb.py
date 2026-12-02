@@ -13,22 +13,22 @@ import smlwb
 
 class ConnectRequestTests(unittest.TestCase):
     def test_parses_domain_and_port(self):
-        request = b"CONNECT example.com:443 HTTP/1.1\\r\\nHost: example.com:443\\r\\n\\r\\n"
+        request = b"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n"
         self.assertEqual(("example.com", 443), smlwb.extract_server_name_and_port(request))
 
     def test_parses_ipv4_and_nonstandard_port(self):
-        request = b"CONNECT 192.0.2.10:8443 HTTP/1.1\\r\\n\\r\\n"
+        request = b"CONNECT 192.0.2.10:8443 HTTP/1.1\r\n\r\n"
         self.assertEqual(("192.0.2.10", 8443), smlwb.extract_server_name_and_port(request))
 
     def test_rejects_non_connect_method(self):
         with self.assertRaises(ValueError):
-            smlwb.extract_server_name_and_port(b"GET example.com:443 HTTP/1.1\\r\\n")
+            smlwb.extract_server_name_and_port(b"GET example.com:443 HTTP/1.1\r\n")
 
     def test_rejects_missing_or_non_numeric_port(self):
         for request in (
-            b"CONNECT example.com HTTP/1.1\\r\\n",
-            b"CONNECT example.com:abc HTTP/1.1\\r\\n",
-            b"CONNECT :443 HTTP/1.1\\r\\n",
+            b"CONNECT example.com HTTP/1.1\r\n",
+            b"CONNECT example.com:abc HTTP/1.1\r\n",
+            b"CONNECT :443 HTTP/1.1\r\n",
         ):
             with self.subTest(request=request):
                 with self.assertRaises(ValueError):
@@ -39,13 +39,13 @@ class ConnectRequestTests(unittest.TestCase):
             with self.subTest(port=port):
                 with self.assertRaises(ValueError):
                     smlwb.extract_server_name_and_port(
-                        b"CONNECT example.com:" + port + b" HTTP/1.1\\r\\n"
+                        b"CONNECT example.com:" + port + b" HTTP/1.1\r\n"
                     )
 
     def test_rejects_ipv6_until_upstream_socket_supports_it(self):
         with self.assertRaises(ValueError):
             smlwb.extract_server_name_and_port(
-                b"CONNECT [2001:db8::1]:443 HTTP/1.1\\r\\n"
+                b"CONNECT [2001:db8::1]:443 HTTP/1.1\r\n"
             )
 
 
