@@ -215,3 +215,11 @@ When continuing this project in a future conversation:
 - Multi-protocol engines: not yet implemented.
 - Smart server discovery/ranking: not yet implemented.
 - New feature-set APK: not yet built or verified.
+
+
+### 2026-12-02 — Phase 1 follow-up: DNS cache expiry
+- Updated `app/src/main/python/smlwb.py` to store DNS cache entries with monotonic-clock expiry derived from the DNS answer RRset TTL.
+- Expired cache entries are removed before lookup; the cache is guarded by a lock for concurrent proxy workers.
+- Commit: `a3d2f1cc81555a60fd54c3b268b94107e66705c7`.
+- Current DNS scope remains A-record only. AAAA/IPv6 resolution and dual-stack behavior remain outstanding.
+- This code change is committed; unit tests and runtime verification are still pending.
