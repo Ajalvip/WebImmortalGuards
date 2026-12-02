@@ -24,7 +24,6 @@ import dev.mahdisml.webimmortalguards.Strings.package_name
 import dev.mahdisml.webimmortalguards.Strings.stop_action
 import dev.mahdisml.webimmortalguards.Strings.vpn_address
 import java.io.IOException
-import kotlin.system.exitProcess
 
 
 class VpnService : VpnService() {
@@ -58,10 +57,12 @@ class VpnService : VpnService() {
 
     private fun stopVpn(){
         vpnAdapter.stop()
+        val currentInterface = vpnInterface
+        vpnInterface = null
         try {
-            vpnInterface?.close()
+            currentInterface?.close()
         } catch (e: IOException) {
-            Log.e("Sml","parcelFileDescriptor.close()", e)
+            Log.e("SilanGuard","parcelFileDescriptor.close()", e)
         }
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -113,8 +114,18 @@ class VpnService : VpnService() {
                 vpnInterface = builder.setSession(app_name).establish()
             }
         } catch (e: Exception) {
-            Log.e("Sml", "error", e)
-            exitProcess(0)
+            Log.e("SilanGuard", "VPN service startup failed", e)
+            vpnAdapter.stop()
+            try {
+                vpnInterface?.close()
+            } catch (closeError: IOException) {
+                Log.e("SilanGuard", "Failed to close VPN interface after startup error", closeError)
+            }
+            vpnInterface = null
+            try {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } catch (_: Exception) { }
+            stopSelf()
         }
     }
     fun isOn(): Boolean {
