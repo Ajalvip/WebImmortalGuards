@@ -156,9 +156,37 @@ def my_downstream(backend_sock, client_sock):
 
 
 def extract_server_name_and_port(data):
-    host_and_port = str(data).split()[1]
-    host, port = host_and_port.split(':')
-    return host, int(port)
+    """Parse an HTTP CONNECT request target as a hostname/IPv4 address and TCP port.
+
+    IPv6 literals are rejected for now because the current upstream socket is
+    AF_INET-only; accepting them here would falsely advertise unsupported support.
+    """
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError('CONNECT request must be bytes')
+
+    first_line = bytes(data).split(b'\\r\\n', 1)[0]
+    try:
+        request_line = first_line.decode('ascii')
+    except UnicodeDecodeError:
+        raise ValueError('CONNECT request line must be ASCII')
+
+    parts = request_line.split()
+    if len(parts) != 3 or parts[0] != 'CONNECT' or not parts[2].startswith('HTTP/'):
+        raise ValueError('Malformed CONNECT request line')
+
+    authority = parts[1]
+    if authority.startswith('[') or authority.count(':') != 1 or '@' in authority:
+        raise ValueError('Unsupported or malformed CONNECT authority')
+
+    host, port_text = authority.rsplit(':', 1)
+    if not host or not port_text.isdigit():
+        raise ValueError('CONNECT authority must include a numeric port')
+
+    port = int(port_text)
+    if port < 1 or port > 65535:
+        raise ValueError('CONNECT port is out of range')
+
+    return host, port
 
 
 class ThreadedServer(object):
@@ -217,10 +245,24 @@ class ThreadedServer(object):
 
     def handle_client_request(self, client_socket):
         data = client_socket.recv(16384)
+        if not data:
+            close_tracked_socket(client_socket)
+            return None
 
-        if data[:7] == b'CONNECT':
-            server_name, server_port = extract_server_name_and_port(data)
-        elif (data[:3] == b'GET') or (data[:4] == b'POST'):
+        request_method = data.split(b' ', 1)[0]
+        if request_method == b'CONNECT':
+            try:
+                server_name, server_port = extract_server_name_and_port(data)
+            except ValueError as error:
+                if is_logging:
+                    print('Invalid CONNECT request:', str(error))
+                response_data = b'HTTP/1.1 400 Bad Request\\r\\nProxy-agent: MyProxy/1.0\\r\\n\\r\\n'
+                try:
+                    client_socket.sendall(response_data)
+                finally:
+                    close_tracked_socket(client_socket)
+                return None
+        elif (request_method == b'GET') or (request_method == b'POST'):
             q_line = str(data).split('\r\n')
             q_url = q_line[0].split()[1]
             q_url = q_url.replace('http://', 'https://')
