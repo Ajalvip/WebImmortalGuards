@@ -5,7 +5,7 @@ from unittest import mock
 
 sys.path.insert(
     0,
-    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../main/python"))
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../main/python"))
 )
 
 import smlwb
