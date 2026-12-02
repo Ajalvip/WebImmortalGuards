@@ -30,6 +30,11 @@ DNS_cache = {}
 IP_DL_traffic = {}
 IP_UL_traffic = {}
 
+stop_event = threading.Event()
+active_sockets = set()
+active_sockets_lock = threading.Lock()
+server_instance = None
+
 
 class DnsOverFragment:
     def __init__(self):
@@ -67,7 +72,7 @@ class DnsOverFragment:
 
             query_url = self.url + query_base64
             ans = self.req.get(query_url, params=query_params, headers={'accept': 'application/dns-message'},
-                               proxies=self.fragment_proxy)
+                               proxies=self.fragment_proxy, timeout=(5, 10))
 
             if ans.status_code == 200 and ans.headers.get('content-type') == 'application/dns-message':
                 answer_msg = dns.message.from_wire(ans.content)
@@ -140,19 +145,52 @@ class ThreadedServer(object):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind((self.host, self.port))
+        self.sock.settimeout(1.0)
 
     def listen(self):
         self.sock.listen(
             128)
 
-        while True:
-            client_sock, client_addr = self.sock.accept()
-            client_sock.settimeout(my_socket_timeout)
+        while not stop_event.is_set():
+            try:
+                client_sock, client_addr = self.sock.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                if stop_event.is_set():
+                    break
+                raise
 
-            time.sleep(accept_time_sleep)
+            client_sock.settimeout(my_socket_timeout)
+            with active_sockets_lock:
+                active_sockets.add(client_sock)
+
             thread_up = threading.Thread(target=self.my_upstream, args=(client_sock,))
             thread_up.daemon = True
             thread_up.start()
+
+    def shutdown(self):
+        stop_event.set()
+        try:
+            self.sock.close()
+        except Exception:
+            pass
+        with active_sockets_lock:
+            sockets_to_close = list(active_sockets)
+            active_sockets.clear()
+        for active_socket in sockets_to_close:
+            try:
+                active_socket.shutdown(socket.SHUT_RDWR)
+            except Exception:
+                pass
+            try:
+                active_socket.close()
+            except Exception:
+                pass
+        try:
+            self.DoH.req.close()
+        except Exception:
+            pass
 
     def handle_client_request(self, client_socket):
         data = client_socket.recv(16384)
@@ -266,5 +304,20 @@ def send_data_in_fragment(data, sock):
 
 
 def main():
+    global server_instance
+    stop_event.clear()
     print("Now listening at: 127.0.0.1:" + str(listen_PORT))
-    ThreadedServer('', listen_PORT).listen()
+    server_instance = ThreadedServer('', listen_PORT)
+    try:
+        server_instance.listen()
+    finally:
+        server_instance.shutdown()
+        server_instance = None
+
+
+def stop():
+    global server_instance
+    stop_event.set()
+    current_server = server_instance
+    if current_server is not None:
+        current_server.shutdown()
