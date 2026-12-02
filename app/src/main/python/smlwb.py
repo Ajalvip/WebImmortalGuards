@@ -164,7 +164,7 @@ def extract_server_name_and_port(data):
     if not isinstance(data, (bytes, bytearray)):
         raise ValueError('CONNECT request must be bytes')
 
-    first_line = bytes(data).split(b'\\r\\n', 1)[0]
+    first_line = bytes(data).split(b'\r\n', 1)[0]
     try:
         request_line = first_line.decode('ascii')
     except UnicodeDecodeError:
@@ -256,7 +256,7 @@ class ThreadedServer(object):
             except ValueError as error:
                 if is_logging:
                     print('Invalid CONNECT request:', str(error))
-                response_data = b'HTTP/1.1 400 Bad Request\\r\\nProxy-agent: MyProxy/1.0\\r\\n\\r\\n'
+                response_data = b'HTTP/1.1 400 Bad Request\r\nProxy-agent: MyProxy/1.0\r\n\r\n'
                 try:
                     client_socket.sendall(response_data)
                 finally:
