@@ -1,0 +1,111 @@
+# WebImmortalGuards — Development Progress & Resume Log
+
+Last updated: 2026-12-02
+Repository: https://github.com/Ajalvip/WebImmortalGuards
+Working branch: `ci/android-apk-build-20261202`
+Target: Android APK
+
+## Purpose
+This file is the durable handoff record for development. Update it after each meaningful inspection, code change, test, build, or blocker so work can resume in a later conversation even if the chat context or usage limit ends.
+
+## User-approved scope
+- Implement the agreed improvements in this repository and deliver an installable Android APK.
+- Work only in this repository and on the dedicated working branch.
+- Do not modify other repositories.
+- Do not modify or merge into `master` without the user's explicit approval.
+- Preserve existing features and behavior unless a specific change is required and documented.
+- Prefer small, reviewable commits and keep this file updated.
+
+## Requested feature scope
+
+### A. Stabilize the existing application
+- Review and improve the existing DNS, DNS-over-HTTPS, local proxy, Python integration, and Android VpnService lifecycle.
+- Check socket/thread cleanup, timeout and retry behavior, DNS cache TTL/expiry, IPv4/IPv6 handling, network changes, error reporting, and resource use.
+- Do not claim that the current app is a full VPN or hides the user's IP unless the implemented architecture and tests prove it.
+
+### B. Modular multi-protocol support
+Evaluate and, where technically and legally suitable, integrate independent engines for:
+- WireGuard
+- VLESS and VMess (through a compatible maintained engine)
+- Shadowsocks
+- Trojan
+- Other well-maintained compatible open-source implementations only after review.
+
+These are not all the same kind of protocol. Select the correct engine for each; do not implement protocol labels without a functioning engine. Check Android compatibility, license, upstream maintenance, security advisories, dependency health, and provenance.
+
+### C. Open-source protocol discovery
+- Discover candidate projects from official project sources and public repositories.
+- Record repository, release/version, license, maintenance signals, Android compatibility, dependencies, and known security concerns.
+- Never execute arbitrary code from an untrusted repository.
+- Do not silently install or enable a newly discovered engine.
+
+### D. Smart Server Discovery
+- Discover public server/configuration sources only where their publication and use are permitted.
+- Parse and validate candidate configurations for supported engines.
+- Check source provenance, configuration validity, expiry where available, reachability, and protocol compatibility.
+- Test candidates with bounded, non-invasive health checks.
+- Add only candidates passing configured acceptance checks to the usable list.
+- Deduplicate entries and retain last-checked time and source metadata.
+- Recheck entries periodically; mark expired/unavailable entries inactive rather than presenting stale entries as working.
+- Never treat reachability alone as proof that a server is trustworthy or safe.
+- Do not expose credentials or private configuration values in logs or analytics.
+
+### E. Smart Server Ranking
+Proposed initial 100-point weighting (to be validated and tuned with real measurements):
+- Speed: 25
+- Stability: 25
+- Latency: 20
+- Connection success rate: 15
+- Source trust/provenance: 10
+- Measurement freshness: 5
+
+Use only measured values; show "unknown/not measured" where data is missing. Do not invent throughput or location. Explain the score and allow sorting/filtering by protocol, status, latency, and score. A server that fails required safety or validity checks must not become selectable merely because its score is high.
+
+### F. User interface and monitoring
+- Add protocol and server management without disrupting existing screens.
+- Show real connection state, selected engine, selected server, last test time, measured latency/speed when available, and actionable errors.
+- Provide manual refresh/test controls and sensible background rechecks.
+- Obtain explicit user consent before connecting to public servers or switching active connection settings.
+
+## Baseline facts confirmed so far
+- The working branch is `ci/android-apk-build-20261202`.
+- The project uses Kotlin, Jetpack Compose, and Chaquopy/Python.
+- `app/build.gradle` currently specifies compileSdk 33, minSdk 29, targetSdk 33, Python 3.8, and dependencies including dnspython and requests.
+- The Android manifest declares INTERNET, FOREGROUND_SERVICE, a launcher activity, and a VpnService.
+- The README describes the current app as an experimental DNS-manipulation protection tool, explicitly says it is not a VPN and does not hide the IP address.
+- These are initial file-level observations, not proof of runtime behavior.
+
+## Work log
+### 2026-12-02 — Initial handoff record
+- Confirmed the user's request to implement the agreed features and produce an Android APK.
+- Inspected `README.md`, `app/build.gradle`, and `app/src/main/AndroidManifest.xml` on the working branch.
+- No application source code has been changed as part of this initial inspection.
+- Created this progress file so later sessions can resume from a durable record.
+
+## Next actions
+1. Inventory the full repository tree and identify the actual Kotlin/Python source files, tests, Gradle wrapper, CI workflow, and current build outputs.
+2. Read the complete implementation of MainActivity, ViewModels, VpnService, proxy adapter, Python entry points, and networking configuration.
+3. Establish a baseline build and test result before changing application code.
+4. Write a prioritized issue list with file paths and evidence.
+5. Fix the highest-risk existing lifecycle/networking defects in small commits.
+6. Evaluate protocol engines and their licenses/Android integration before selecting dependencies.
+7. Implement protocol management, server discovery, health checks, and ranking incrementally.
+8. Add unit/integration tests and run CI.
+9. Build a debug APK first; verify artifact, package/application ID, minimum Android version, and installability. Prepare a release build only when signing requirements are resolved.
+10. Update this file after every stage with commit SHAs, changed files, test commands/results, APK artifact links, and remaining blockers.
+
+## Resume instructions
+When continuing this project in a future conversation:
+1. Read this file first from the working branch.
+2. Check the latest commit and compare the working branch against `master`.
+3. Inspect the current worktree/repository state rather than assuming the previous session completed its last action.
+4. Continue from the first incomplete item in "Next actions".
+5. Update this file before ending the session.
+6. Never claim a build, test, code change, or APK delivery succeeded unless the relevant tool/build result confirms it.
+
+## Current status
+- Progress tracking: initialized.
+- Source changes: not yet started.
+- Baseline build: not yet verified in this session.
+- Tests: not yet run in this session.
+- APK for the new feature set: not yet built.
