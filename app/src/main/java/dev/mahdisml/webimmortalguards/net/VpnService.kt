@@ -3,9 +3,7 @@ package dev.mahdisml.webimmortalguards.net
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.PendingIntent.FLAG_CANCEL_CURRENT
 import android.app.PendingIntent.FLAG_IMMUTABLE
-import android.app.PendingIntent.FLAG_NO_CREATE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -21,119 +19,132 @@ import dev.mahdisml.webimmortalguards.Strings.app_name
 import dev.mahdisml.webimmortalguards.Strings.channel_id
 import dev.mahdisml.webimmortalguards.Strings.home_text_on
 import dev.mahdisml.webimmortalguards.Strings.package_name
-import dev.mahdisml.webimmortalguards.Strings.stop_action
 import dev.mahdisml.webimmortalguards.Strings.start_action
+import dev.mahdisml.webimmortalguards.Strings.stop_action
 import dev.mahdisml.webimmortalguards.Strings.vpn_address
 import java.io.IOException
-
 
 class VpnService : VpnService() {
 
     private val vpnAdapter = VpnAdapter()
     private var vpnInterface: ParcelFileDescriptor? = null
+    @Volatile private var starting = false
 
     override fun onCreate() {
         super.onCreate()
-        startVpn()
+        // Do not start the tunnel here. The incoming command decides the action.
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            start_action -> startVpn(startId)
             stop_action -> {
                 stopVpn()
-                return START_NOT_STICKY
+                stopSelfResult(startId)
             }
-            start_action -> startVpn()
+            else -> stopSelfResult(startId)
         }
         return START_NOT_STICKY
     }
-    override fun onBind(intent: Intent?): IBinder? {
-        return null
-    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        super.onDestroy()
         stopVpn()
+        super.onDestroy()
     }
 
-    private fun stopVpn(){
+    @Synchronized
+    private fun stopVpn() {
+        starting = false
         vpnAdapter.stop()
+
         val currentInterface = vpnInterface
         vpnInterface = null
         try {
             currentInterface?.close()
-        } catch (e: IOException) {
-            Log.e("SilanGuard","parcelFileDescriptor.close()", e)
+        } catch (error: IOException) {
+            Log.w("SilanGuard", "Failed to close VPN interface", error)
         }
+
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
-        } catch (_: Exception) { }
-        try {
-            stopSelf()
-        } catch (_: Exception) { }
-
+        } catch (error: Exception) {
+            Log.w("SilanGuard", "Failed to remove VPN notification", error)
+        }
     }
-    private fun startVpn(){
-        try {
-            if (vpnInterface == null) {
-                val channel = NotificationChannel(
-                    channel_id,
-                    app_name,
-                    NotificationManager.IMPORTANCE_DEFAULT
-                )
-                (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
-                val intent = packageManager.getLaunchIntentForPackage(package_name)
-                val pendingIntent = if (intent != null) {
-                    PendingIntent.getActivity(
-                        this,
-                        0,
-                        intent,
-                        FLAG_IMMUTABLE or FLAG_UPDATE_CURRENT
-                    )
-                }else{
-                    PendingIntent.getActivity(
-                        this, 0,
-                        Intent(this, MainActivity::class.java), FLAG_IMMUTABLE or FLAG_NO_CREATE or FLAG_UPDATE_CURRENT or FLAG_CANCEL_CURRENT
-                    )
-                }
-                val notification = NotificationCompat.Builder(this, channel_id)
-                    .setContentTitle(app_name)
-                    .setSmallIcon(R.drawable.notification_logo)
-                    .setLargeIcon(BitmapFactory.decodeResource(resources,R.drawable.notification_logo))
-                    .setContentText(home_text_on)
-                    .setContentIntent(pendingIntent).build()
-                startForeground(1, notification)
-                vpnAdapter.start()
-                val builder = Builder()
-                builder.setUnderlyingNetworks(null)
-                builder.setMetered(false)
-                builder.addDisallowedApplication(package_name)
-                builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1",4525))
-                builder.addAddress(vpn_address, 32)
-                builder.addDnsServer("8.8.8.8")
 
-                vpnInterface = builder.setSession(app_name).establish()
-                if (vpnInterface == null) {
-                    throw IllegalStateException("Android did not establish the VPN interface")
-                }
+    @Synchronized
+    private fun startVpn(startId: Int) {
+        if (vpnInterface != null || starting) return
+        starting = true
+
+        try {
+            if (VpnService.prepare(this) != null) {
+                throw SecurityException("VPN permission has not been granted by the user")
             }
-        } catch (e: Exception) {
-            Log.e("SilanGuard", "VPN service startup failed", e)
+
+            val channel = NotificationChannel(
+                channel_id,
+                app_name,
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
+
+            val launchIntent = packageManager.getLaunchIntentForPackage(package_name)
+                ?: Intent(this, MainActivity::class.java)
+            val pendingIntent = PendingIntent.getActivity(
+                this,
+                0,
+                launchIntent,
+                FLAG_IMMUTABLE or FLAG_UPDATE_CURRENT
+            )
+
+            val notification = NotificationCompat.Builder(this, channel_id)
+                .setContentTitle(app_name)
+                .setSmallIcon(R.drawable.notification_logo)
+                .setLargeIcon(BitmapFactory.decodeResource(resources, R.drawable.notification_logo))
+                .setContentText(home_text_on)
+                .setContentIntent(pendingIntent)
+                .setOngoing(true)
+                .build()
+
+            startForeground(1, notification)
+
+            val builder = Builder()
+                .setSession(app_name)
+                .setUnderlyingNetworks(null)
+                .setMetered(false)
+                .addDisallowedApplication(package_name)
+                .setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", 4525))
+                .addAddress(vpn_address, 32)
+                .addDnsServer("8.8.8.8")
+
+            val establishedInterface = builder.establish()
+                ?: throw IllegalStateException("Android refused to establish the VPN interface")
+
+            vpnInterface = establishedInterface
+            vpnAdapter.start()
+            starting = false
+        } catch (error: Exception) {
+            Log.e("SilanGuard", "VPN service startup failed", error)
             vpnAdapter.stop()
             try {
                 vpnInterface?.close()
             } catch (closeError: IOException) {
-                Log.e("SilanGuard", "Failed to close VPN interface after startup error", closeError)
+                Log.w("SilanGuard", "Failed to close VPN interface after startup error", closeError)
             }
             vpnInterface = null
+            starting = false
             try {
                 stopForeground(STOP_FOREGROUND_REMOVE)
-            } catch (_: Exception) { }
-            stopSelf()
+            } catch (foregroundError: Exception) {
+                Log.w("SilanGuard", "Failed to remove foreground state after startup error", foregroundError)
+            }
+            stopSelfResult(startId)
         }
     }
-    fun isOn(): Boolean {
-        return vpnAdapter.isOn()
-    }
 
+    fun isOn(): Boolean = vpnInterface != null && !starting && vpnAdapter.isOn()
 }
