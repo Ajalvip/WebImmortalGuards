@@ -242,3 +242,18 @@ When continuing this project in a future conversation:
 - The new service source has been fetched back from GitHub to confirm the committed contents.
 - Verification is pending: CI has not yet reported a run for this exact commit. Previous successful runs cover earlier commits, not this latest service revision.
 - Follow-up test needs: rapid repeated start/stop commands, stop during startup, revoked VPN permission, null establish result, Python engine startup failure, and service destruction. Device-level tests are still required.
+
+
+### 2026-12-02 — APK installation issue investigation and delivery hardening
+- User reported Android installer says the downloaded app file is invalid/unusable.
+- Inspected the latest successful GitHub Actions run at the time of diagnosis:
+  - Run: 46905388081
+  - Commit: 2ad13e87dedcc548fbc66919c6ee318d67792f42
+  - Artifact: 15618486878
+  - The Actions artifact is a ZIP archive; its single payload is `app-debug.apk` (63,418,242 bytes). The ZIP archive itself passed `unzip -t`.
+  - Extracted APK is recognized as an Android package, contains AndroidManifest.xml, DEX files and ARM native libraries, and its APK Signing Block contains v2 and v3 signature scheme IDs. A full cryptographic signature verification and device installation test had not yet been run in the local inspection environment.
+- Important delivery clarification: the Actions artifact download endpoint returns a ZIP, not a standalone APK. This can cause confusion if the ZIP itself is selected for installation.
+- Updated build workflow to run a clean build and explicitly verify application ID, zip alignment, and APK signature with Android SDK build-tools before publishing.
+- Workflow now also uploads the APK artifact with a clear name and publishes the standalone APK as a prerelease asset, so the user can download the actual `.apk` file directly.
+- Scope remains limited to this repository and the dedicated branch; `master` and other repositories are not modified.
+- Verification of this workflow change and the new direct APK asset is pending the next GitHub Actions run.
