@@ -35,7 +35,7 @@ class VpnService : VpnService() {
     }
 
     private fun setConnectionRequested(requested: Boolean) {
-        statePreferences.edit().putBoolean("connection_requested", requested).apply()
+        statePreferences.edit().putBoolean("connection_requested", requested).commit()
     }
 
     private fun isConnectionRequested(): Boolean {
@@ -115,6 +115,9 @@ class VpnService : VpnService() {
     private fun startVpn(startId: Int) {
         if (vpnInterface != null || starting) return
         starting = true
+        // Persist the user's explicit request before configuring the tunnel so a
+        // system process restart cannot lose the desired state during startup.
+        setConnectionRequested(true)
 
         try {
             if (VpnService.prepare(this) != null) {
