@@ -166,3 +166,52 @@ When continuing this project in a future conversation:
 2. Fix any build/test errors caused by the identity change.
 3. Check whether any remaining hard-coded old application ID references affect runtime or docs.
 4. Continue the networking/service lifecycle fixes from the earlier review.
+
+
+### 2026-12-02 — Phase 1: networking and service lifecycle hardening
+- Updated `app/src/main/python/smlwb.py`:
+  - Added a stop event, tracked active client/backend sockets, and synchronized socket registration/removal.
+  - Added a controlled server shutdown path that closes the listening socket, active connections, and the DoH requests session.
+  - Added explicit connect/read timeouts to DoH HTTP requests.
+  - Made fragmentation safe for short payloads instead of requesting more random split points than the payload can contain.
+  - Added an explicit reset operation so a new engine start can clear an old stop state without erasing a stop signal during startup.
+- Updated `VpnAdapter.kt`:
+  - Added a persistent supervised IO scope.
+  - Added synchronized start/stop state and a generation guard to prevent stale coroutine cleanup from clearing a newer engine instance.
+  - Requests Python module shutdown before cancelling the job.
+  - Logs engine failures rather than recursively calling stop from inside the worker.
+- Updated `VpnService.kt`:
+  - Removed process-wide `exitProcess(0)` on startup failure.
+  - Handles explicit start/stop actions and returns `START_NOT_STICKY`.
+  - Treats a null result from `Builder.establish()` as a startup failure and releases service resources.
+  - Clears the stored VPN interface reference before closing it.
+- Changed files in this phase:
+  - `app/src/main/python/smlwb.py`
+  - `app/src/main/java/dev/mahdisml/webimmortalguards/net/VpnAdapter.kt`
+  - `app/src/main/java/dev/mahdisml/webimmortalguards/net/VpnService.kt`
+- Commits in this phase:
+  - `ab204eae9183c89efe4f408a191314da8378c83e`
+  - `21316fc6896433e27c11d68811b6161844963683`
+  - `a78de7801fc793669d04ab2e194d80009c7ba85a`
+  - `381380ec3295e6b6d881284847690010d3b13a87`
+  - `35fb98e8b235adba3a0fe079c33e2c92e4815233`
+  - `b08b36712ab32592b9b14e735eaee4635201a26f`
+  - `3d124490fafca6a2a0eaf3a674c941b5d55a09b2`
+  - `9056840c3ec93741e3ba2863101cb6aedec32cda`
+  - `f970cac2034ddf95e57385560c732104660a0579`
+- Verification status: these changes have been committed to the working branch. Compilation, automated tests, runtime stop/restart behavior, and real-device connectivity have not yet been verified. Do not treat this phase as complete until CI and targeted tests pass.
+- Known remaining work:
+  1. Review and harden proxy request parsing and connection teardown further.
+  2. Add Python unit tests for short payload fragmentation, DoH timeout handling, and server stop/restart.
+  3. Verify Android build and instrumentation test with the new application ID.
+  4. Add DNS cache TTL and IPv6/AAAA handling.
+  5. Evaluate and integrate real protocol engines after license/security/Android compatibility review.
+  6. Implement consent-based server discovery, validation, health checks, and measured ranking.
+
+## Current project status
+- Product identity: SilanGuard / `ir.silan.guard.guard`.
+- Working branch: `ci/android-apk-build-20261202`.
+- Phase 1 source changes: committed; verification pending.
+- Multi-protocol engines: not yet implemented.
+- Smart server discovery/ranking: not yet implemented.
+- New feature-set APK: not yet built or verified.
