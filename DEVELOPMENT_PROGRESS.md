@@ -364,3 +364,31 @@ When continuing this project in a future conversation:
 3. Add a service-health signal so the UI distinguishes Android VPN interface establishment from Python proxy readiness and ongoing health.
 4. Continue DNS cache/DoH tests and evaluate protocol engines only after the current networking lifecycle is reliable.
 5. Keep all work on `ci/android-apk-build-20261202`; do not merge to `master` without explicit approval.
+
+
+### 2026-12-02 — APK size optimization plan implemented; repository privacy/signing setup blocked by permissions
+- User requested smaller APKs without losing features, private repository visibility, and a persistent signing key.
+- Confirmed repository metadata currently reports `visibility: public`. The available GitHub connection can read repository metadata and files but does not expose a repository-visibility mutation or Actions-secret write operation. No privacy change or secret write was performed.
+- Security decision: do not commit a signing keystore or its password to the repository, even if the repository becomes private. A private repository is still accessible to collaborators and CI workflows; the keystore should be stored as GitHub Actions Secrets, with an offline backup controlled by the owner.
+- Implemented APK-size optimization on the working branch:
+  - Bumped version to `1.0.41` / `versionCode 41`.
+  - Configured four ABI-specific APK outputs: `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`.
+  - Disabled the universal APK so each distributable contains native/Python runtime libraries for only its target CPU architecture.
+  - Retained all four supported ABIs; no architecture was removed from the app configuration.
+  - Release build already uses R8 code shrinking and Android resource shrinking. The workflow now builds the optimized `release` variant rather than publishing an unshrunk debug APK.
+  - Workflow verifies package ID, version, zip alignment, APK signature, SHA-256, and prints each ABI APK size before upload/release.
+  - Artifact and release asset names include app version, ABI, and CI run number.
+- Expected impact: each device downloads only the matching ABI payload. This reduces per-device download size without deliberately removing app features. Actual size savings and runtime correctness remain unverified until the build completes and each relevant ABI is tested.
+- Stable signing still requires owner-configured Actions secrets: `SILANGUARD_KEYSTORE_BASE64`, `SILANGUARD_KEYSTORE_PASSWORD`, `SILANGUARD_KEY_ALIAS`, `SILANGUARD_KEY_PASSWORD`. The workflow deliberately refuses to publish without them. The current fresh signing key will require a one-time uninstall/reinstall if the device has an APK signed by the previous ephemeral debug key; later updates will reuse the stable key.
+- Changes were made only on `ci/android-apk-build-20261202`; `master` was not modified.
+- Repository owner actions required:
+  1. Change repository visibility in GitHub Settings → General → Danger Zone → Change visibility → Private.
+  2. Create and retain a secure offline backup of the release keystore, then add the four values as repository Actions secrets. Never paste passwords or upload the private key into chat or commit it to Git.
+- Next: inspect the CI result, compare ABI APK sizes with the previous 63 MB universal debug APK, and run device smoke tests on arm64/armeabi-v7a before claiming no runtime impact.
+
+## Updated immediate next actions
+1. Owner changes repository visibility to Private and configures the stable signing Actions secrets.
+2. Verify the v1.0.41 four-ABI optimized Release build and publish only after signing/verification succeeds.
+3. Compare measured APK sizes and perform on-device install, update, startup, VPN service, DNS/DoH, and disconnect tests.
+4. Continue diagnosing the reported connection drop independently; APK size work does not resolve that issue.
+5. Keep all work on `ci/android-apk-build-20261202`; do not merge to `master` without explicit approval.
