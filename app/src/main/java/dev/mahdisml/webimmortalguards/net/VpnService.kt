@@ -77,7 +77,7 @@ class VpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            start_action -> startVpn(startId)
+            start_action -> startVpn(startId, intent.getStringExtra("connection_mode"))
             stop_action -> {
                 setConnectionRequested(false)
                 stopVpn(clearRequestedState = false)
@@ -143,7 +143,7 @@ class VpnService : VpnService() {
     }
 
     @Synchronized
-    private fun startVpn(startId: Int) {
+    private fun startVpn(startId: Int, requestedMode: String? = null) {
         if (vpnInterface != null || starting) return
         starting = true
         // Persist the user's explicit request before configuring the tunnel so a
@@ -197,7 +197,9 @@ class VpnService : VpnService() {
                 ?: throw IllegalStateException("Android refused to establish the VPN interface")
 
             vpnInterface = establishedInterface
-            vpnAdapter.start()
+            val mode = requestedMode ?: statePreferences.getString("connection_mode", "default") ?: "default"
+            statePreferences.edit().putString("connection_mode", mode).commit()
+            vpnAdapter.start(mode)
             setConnectionRequested(true)
             starting = false
             readinessAttempts = 0
