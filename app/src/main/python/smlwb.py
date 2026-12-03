@@ -74,6 +74,23 @@ def store_dns_cache(server_name, resolved_ip, ttl_seconds):
         DNS_cache[server_name] = (resolved_ip, time.monotonic() + ttl)
 
 
+def extract_valid_ipv4_answer(answer_message, query_message):
+    if answer_message.id != query_message.id:
+        return None
+    if not (answer_message.flags & dns.flags.QR):
+        return None
+    if answer_message.rcode() != dns.rcode.NOERROR:
+        return None
+    if answer_message.question != query_message.question or not query_message.question:
+        return None
+    expected_name = query_message.question[0].name
+    for rrset in answer_message.answer:
+        if rrset.rdtype == dns.rdatatype.A and rrset.name == expected_name:
+            for record in rrset:
+                return record.address, rrset.ttl
+    return None
+
+
 class DnsOverFragment:
     def __init__(self):
         self.url = DNS_url
