@@ -291,10 +291,8 @@ fun Settings() {
                 Box(modifier = Modifier.fillMaxWidth(0.85f)) {
                     Text(modifier = Modifier.align(Alignment.CenterStart),text = setting_1, color = Silver, textAlign = TextAlign.Center, fontSize = 14.sp)
                     Button(
-                        onClick = {
-
-                        },
-                        enabled = false,
+                        onClick = { mainViewModel.toggleConnectionMode(ctx) },
+                        enabled = true,
                         modifier=Modifier.align(Alignment.CenterEnd) ,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Cinder,
