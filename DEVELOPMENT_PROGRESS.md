@@ -455,3 +455,10 @@ When continuing this project in a future conversation:
 - Changes are committed on the working branch. Verification is pending the workflow run for the final branch head; no v1.0.45 APK is claimed yet.
 - The user-reported long-running connection drop remains open and still requires a physical-device retest with service/proxy logs.
 - All changes remain on `ci/android-apk-build-20261202`; `master` remains untouched.
+
+
+### 2026-12-03 — Fix Build 71 Python syntax error
+- Inspected failed Build 71 logs and the exact test source. The new socket-cleanup regression test used two backslashes for a Python continued `with` statement, causing a SyntaxError before tests could run.
+- Replaced the malformed continuation with one valid line-continuation backslash. No runtime source, UI, menus, navigation, application identity, or supported ABI configuration changed.
+- Fix commit: `ff7de416bb44441b6faf7cc9f5a784940aa6e7b4`.
+- A fresh CI run is expected from this branch commit. APK readiness remains unconfirmed until Python tests, Gradle build, APK verification, and artifact/release publication complete successfully.
