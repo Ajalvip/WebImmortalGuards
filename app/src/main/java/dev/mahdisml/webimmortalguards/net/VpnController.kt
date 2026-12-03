@@ -27,16 +27,7 @@ class VpnController (private val ctx: Context) {
         ContextCompat.startForegroundService(ctx, stopServiceIntent)
     }
     fun isOn(): Boolean {
-        var isFound = false
-        val notificationManager = (ctx as Activity).getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val notifications = notificationManager.activeNotifications
-        notifications?.let {
-            for (i in notifications){
-                if (package_name == i.packageName){
-                    isFound = true
-                }
-            }
-        }
-        return isFound
+        return ctx.getSharedPreferences("silangard_vpn_state", Context.MODE_PRIVATE)
+            .getBoolean("connection_ready", false)
     }
 }
