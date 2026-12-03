@@ -413,3 +413,14 @@ When continuing this project in a future conversation:
 - Removed the redundant `ndk.abiFilters` declaration. ABI targeting remains defined by the existing four-way `splits.abi` block, so the intended four architecture-specific APK outputs remain.
 - No UI, menu, application behavior, Python dependencies, or supported ABI targets intentionally changed.
 - Next: rerun CI on this correction; verify all four debug APKs, metadata, alignment and signatures. Signed release still depends on owner-configured persistent keystore secrets.
+
+
+### 2026-12-03 — Build 49 failure analysis and Chaquopy-compatible ABI correction
+- Inspected failed GitHub Actions run 49 (`47086956401`) for commit `4db1dc733ada27524be2d5bae1a7848ad349de44`.
+- All 12 Python unit tests passed. Gradle configuration then failed because Chaquopy explicitly requires `defaultConfig.ndk.abiFilters`; removing that setting to avoid the Android ABI-splits conflict exposed the Chaquopy requirement.
+- Corrected the configuration by restoring the four supported ABI filters under `defaultConfig.ndk` and removing the incompatible Android ABI-splits block. The build now targets the same four architectures in one universal APK. This prioritizes a valid Chaquopy build; per-ABI APK size optimization is deferred because the current Chaquopy/AGP configuration does not permit combining its required ABI filters with the existing splits.
+- Bumped app version to `1.0.43` / versionCode `43`.
+- Updated CI naming, APK count checks, metadata verification and artifact/release paths to expect one universal APK rather than four ABI-split APKs.
+- No Compose UI, menus, screens, application ID, Python proxy behavior, or supported ABI list was intentionally changed.
+- Verification is pending for the new commit. No APK is considered built until the new GitHub Actions run succeeds and its artifact is verified.
+- All changes remain on `ci/android-apk-build-20261202`; `master` remains untouched.
