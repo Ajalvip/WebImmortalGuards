@@ -28,7 +28,8 @@ class DnsPacketForwarder(
                 val packet = ByteArray(32767)
                 while (running.get()) {
                     val count = input.read(packet)
-                    if (count <= 0) continue
+                    if (count < 0) break
+                    if (count == 0) continue
                     val query = extractDnsQuery(packet, count) ?: continue
                     val answer = try { resolver(query) } catch (error: Exception) {
                         Log.w("SilanGuard", "DNS-over-HTTPS query failed", error)
