@@ -156,3 +156,72 @@ class DnsOverHttpsTimeoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DNSContentTypeTests(unittest.TestCase):
+    def test_accepts_dns_wire_media_type_variants(self):
+        for value in (
+            "application/dns-message",
+            "Application/DNS-Message",
+            "application/dns-message; charset=binary",
+            " application/dns-message ; charset=binary",
+        ):
+            with self.subTest(value=value):
+                self.assertTrue(smlwb.is_dns_message_content_type(value))
+
+    def test_rejects_unexpected_or_missing_media_type(self):
+        for value in (None, "", "text/plain", "application/json", "application/dns-messagex"):
+            with self.subTest(value=value):
+                self.assertFalse(smlwb.is_dns_message_content_type(value))
+
+
+class UpstreamFailureCleanupTests(unittest.TestCase):
+    class FakeClient:
+        def __init__(self):
+            self.closed = False
+            self.responses = []
+
+        def recv(self, _size):
+            return b"CONNECT unresolved.example:443 HTTP/1.1\\r\\n\\r\\n"
+
+        def sendall(self, data):
+            self.responses.append(data)
+            raise BrokenPipeError("simulated client disconnect")
+
+        def close(self):
+            self.closed = True
+
+    class FakeUpstream:
+        def __init__(self):
+            self.closed = False
+
+        def settimeout(self, _value):
+            pass
+
+        def setsockopt(self, *_args):
+            pass
+
+        def connect(self, _address):
+            raise AssertionError("must not connect when DNS resolution fails")
+
+        def close(self):
+            self.closed = True
+
+    def test_dns_failure_and_broken_client_still_close_both_sockets(self):
+        server = smlwb.ThreadedServer.__new__(smlwb.ThreadedServer)
+        server.DoH = mock.Mock()
+        server.DoH.query.return_value = None
+        client = self.FakeClient()
+        upstream = self.FakeUpstream()
+        with smlwb.active_sockets_lock:
+            smlwb.active_sockets.clear()
+        with mock.patch.object(smlwb.socket, "socket", return_value=upstream), \\
+             mock.patch.object(smlwb.socket, "inet_aton", side_effect=OSError("not IPv4")):
+            result = server.handle_client_request(client)
+        self.assertIsNone(result)
+        self.assertTrue(client.closed)
+        self.assertTrue(upstream.closed)
+        self.assertTrue(any(response.startswith(b"HTTP/1.1 502") for response in client.responses))
+        with smlwb.active_sockets_lock:
+            self.assertNotIn(client, smlwb.active_sockets)
+            self.assertNotIn(upstream, smlwb.active_sockets)
