@@ -6,6 +6,7 @@ import socket
 import threading
 import time
 import random
+from doh_resolvers import select_fastest, RESOLVERS
 
 listen_PORT = 4525
 
@@ -19,10 +20,7 @@ is_logging = False
 DEFAULT_DNS_URL = 'https://sky.rethinkdns.com/?dns='
 DNS_url = DEFAULT_DNS_URL
 connection_mode = 'default'
-RESOLVER_PROFILES = {
-    'cloudflare': 'https://cloudflare-dns.com/dns-query?dns=',
-    'google': 'https://dns.google/dns-query?dns=',
-}
+RESOLVER_PROFILES = {key: value['url'] for key, value in RESOLVERS.items()}
 
 offline_DNS = {
     'sky.rethinkdns.com': '172.67.162.27',
@@ -137,15 +135,16 @@ def select_fastest_doh_resolver():
                 answer = dns.message.from_wire(response.content)
                 if extract_valid_ipv4_answer(answer, query_message) is None:
                     continue
-                candidates.append(((time.monotonic() - started) * 1000.0, resolver_id, url))
+                candidates.append({'resolver_id': resolver_id, 'latency_ms': (time.monotonic() - started) * 1000.0, 'valid': True})
             except Exception:
                 continue
     finally:
         session.close()
-    if not candidates:
+    resolver_id = select_fastest(candidates)
+    if resolver_id is None:
         return {'selected': 'default-fallback', 'latency_ms': None}
-    latency, resolver_id, url = min(candidates, key=lambda item: item[0])
-    DNS_url = url
+    latency = next(item['latency_ms'] for item in candidates if item['resolver_id'] == resolver_id)
+    DNS_url = RESOLVER_PROFILES[resolver_id]
     return {'selected': resolver_id, 'latency_ms': round(latency, 2)}
 
 
