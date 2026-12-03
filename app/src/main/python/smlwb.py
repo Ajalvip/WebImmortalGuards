@@ -35,6 +35,7 @@ stop_event = threading.Event()
 active_sockets = set()
 active_sockets_lock = threading.Lock()
 server_instance = None
+server_ready_event = threading.Event()
 
 
 def register_socket(sock):
@@ -235,8 +236,8 @@ class ThreadedServer(object):
         self.sock.settimeout(1.0)
 
     def listen(self):
-        self.sock.listen(
-            128)
+        self.sock.listen(128)
+        server_ready_event.set()
 
         while not stop_event.is_set():
             try:
@@ -256,6 +257,7 @@ class ThreadedServer(object):
             thread_up.start()
 
     def shutdown(self):
+        server_ready_event.clear()
         stop_event.set()
         try:
             self.sock.close()
@@ -417,7 +419,13 @@ def send_data_in_fragment(data, sock):
 def reset():
     global server_instance
     if server_instance is None:
+        server_ready_event.clear()
         stop_event.clear()
+
+
+def is_ready():
+    """Return true only after the local proxy socket is listening."""
+    return server_instance is not None and server_ready_event.is_set() and not stop_event.is_set()
 
 
 def main():
