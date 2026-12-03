@@ -16,10 +16,18 @@ log_every_N_sec = 30
 
 is_logging = False
 
-DNS_url = 'https://sky.rethinkdns.com/?dns='
+DEFAULT_DNS_URL = 'https://sky.rethinkdns.com/?dns='
+DNS_url = DEFAULT_DNS_URL
+connection_mode = 'default'
+RESOLVER_PROFILES = {
+    'cloudflare': 'https://cloudflare-dns.com/dns-query?dns=',
+    'google': 'https://dns.google/dns-query?dns=',
+}
 
 offline_DNS = {
-    'sky.rethinkdns.com': '172.67.162.27'
+    'sky.rethinkdns.com': '172.67.162.27',
+    'cloudflare-dns.com': '1.1.1.1',
+    'dns.google': '8.8.8.8'
 }
 
 my_socket_timeout = 21
@@ -98,6 +106,47 @@ def extract_valid_ipv4_answer(answer_message, query_message):
             for record in rrset:
                 return record.address, rrset.ttl
     return None
+
+
+def configure_connection_mode(mode):
+    global connection_mode
+    connection_mode = 'server' if mode == 'server' else 'default'
+
+
+def select_fastest_doh_resolver():
+    """Select the fastest allowlisted DoH endpoint with a validated DNS reply."""
+    global DNS_url
+    DNS_url = DEFAULT_DNS_URL
+    if connection_mode != 'server':
+        return {'selected': 'default', 'latency_ms': None}
+    query_message = dns.message.make_query('example.com', 'A')
+    query_wire = query_message.to_wire()
+    encoded = base64.urlsafe_b64encode(query_wire).decode('utf-8').rstrip('=')
+    session = requests.Session()
+    session.trust_env = False
+    candidates = []
+    try:
+        for resolver_id, url in RESOLVER_PROFILES.items():
+            started = time.monotonic()
+            try:
+                response = session.get(url + encoded,
+                    params={'ct': 'application/dns-message'},
+                    headers={'accept': 'application/dns-message'}, timeout=(3, 5))
+                if response.status_code != 200 or not is_dns_message_content_type(response.headers.get('content-type')):
+                    continue
+                answer = dns.message.from_wire(response.content)
+                if extract_valid_ipv4_answer(answer, query_message) is None:
+                    continue
+                candidates.append(((time.monotonic() - started) * 1000.0, resolver_id, url))
+            except Exception:
+                continue
+    finally:
+        session.close()
+    if not candidates:
+        return {'selected': 'default-fallback', 'latency_ms': None}
+    latency, resolver_id, url = min(candidates, key=lambda item: item[0])
+    DNS_url = url
+    return {'selected': resolver_id, 'latency_ms': round(latency, 2)}
 
 
 class DnsOverFragment:
@@ -430,6 +479,9 @@ def is_ready():
 
 def main():
     global server_instance
+    selection = select_fastest_doh_resolver()
+    if is_logging:
+        print('DoH resolver selection:', selection)
     print("Now listening at: 127.0.0.1:" + str(listen_PORT))
     server_instance = ThreadedServer('', listen_PORT)
     try:
