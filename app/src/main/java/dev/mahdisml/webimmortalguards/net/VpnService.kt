@@ -7,7 +7,6 @@ import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.app.PendingIntent.FLAG_UPDATE_CURRENT
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Handler
 import android.os.IBinder
@@ -19,6 +18,7 @@ import dev.mahdisml.webimmortalguards.MainActivity
 import dev.mahdisml.webimmortalguards.R
 import dev.mahdisml.webimmortalguards.Strings.app_name
 import dev.mahdisml.webimmortalguards.Strings.channel_id
+import dev.mahdisml.webimmortalguards.Strings.dns_address
 import dev.mahdisml.webimmortalguards.Strings.home_text_on
 import dev.mahdisml.webimmortalguards.Strings.package_name
 import dev.mahdisml.webimmortalguards.Strings.start_action
@@ -33,18 +33,43 @@ class VpnService : VpnService() {
     @Volatile private var starting = false
     private val mainHandler = Handler(Looper.getMainLooper())
     private var readinessAttempts = 0
+    private var dnsForwarder: DnsPacketForwarder? = null
 
     private val readinessCheck = object : Runnable {
         override fun run() {
             if (vpnInterface == null) return
             if (vpnAdapter.isOn()) {
+                val currentInterface = vpnInterface ?: return
+                if (dnsForwarder == null) {
+                    val forwarder = DnsPacketForwarder(
+                        currentInterface,
+                        { query -> vpnAdapter.resolveDnsQuery(query) }
+                    ) { error ->
+                        mainHandler.post {
+                            if (vpnInterface != null) {
+                                Log.e("SilanGuard", "DNS packet forwarder stopped unexpectedly", error)
+                                setConnectionRequested(false)
+                                stopVpn(clearRequestedState = false)
+                                stopSelf()
+                            }
+                        }
+                    }
+                    if (!forwarder.start()) {
+                        Log.e("SilanGuard", "Unable to start DNS packet forwarder")
+                        setConnectionRequested(false)
+                        stopVpn(clearRequestedState = false)
+                        stopSelf()
+                        return
+                    }
+                    dnsForwarder = forwarder
+                }
                 setConnectionReady(true)
-                Log.i("SilanGuard", "VPN interface and local proxy are ready")
+                Log.i("SilanGuard", "DNS-only VPN interface and DoH resolver are ready")
                 return
             }
             readinessAttempts += 1
-            if (readinessAttempts >= 40) {
-                Log.e("SilanGuard", "Local proxy did not become ready within 10 seconds")
+            if (readinessAttempts >= 80) {
+                Log.e("SilanGuard", "DoH resolver did not become ready within 20 seconds")
                 setConnectionRequested(false)
                 stopVpn(clearRequestedState = false)
                 stopSelf()
@@ -125,6 +150,8 @@ class VpnService : VpnService() {
         readinessAttempts = 0
         setConnectionReady(false)
         starting = false
+        dnsForwarder?.stop()
+        dnsForwarder = null
         vpnAdapter.stop()
 
         val currentInterface = vpnInterface
@@ -189,9 +216,9 @@ class VpnService : VpnService() {
                 .setUnderlyingNetworks(null)
                 .setMetered(false)
                 .addDisallowedApplication(package_name)
-                .setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", 4525))
                 .addAddress(vpn_address, 32)
-                .addDnsServer("8.8.8.8")
+                .addDnsServer(dns_address)
+                .addRoute(dns_address, 32)
 
             val establishedInterface = builder.establish()
                 ?: throw IllegalStateException("Android refused to establish the VPN interface")
