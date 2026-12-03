@@ -19,8 +19,8 @@ android {
         applicationId "ir.silan.guard.guard"
         minSdk 29
         targetSdk 33
-        versionCode 46
-        versionName "1.0.46"
+        versionCode 47
+        versionName "1.0.47"
 
         // Chaquopy requires ABI filters here. Android ABI splits conflict with
         // this setting, so build one compatible APK containing all supported ABIs.
