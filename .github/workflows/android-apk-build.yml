@@ -82,6 +82,17 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publish standalone debug APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: silangard-debug-v1.0.43-build${{ github.run_number }}
+          name: SilanGuard v1.0.43 — standalone debug APK (build ${{ github.run_number }})
+          prerelease: true
+          make_latest: false
+          files: app/build/outputs/apk/debug/SilanGuard-v1.0.43-universal-debug-build${{ github.run_number }}.apk
+          fail_on_unmatched_files: true
+          overwrite_files: true
+
       - name: Check for persistent signing key
         id: signing
         env:
