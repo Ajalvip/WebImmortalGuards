@@ -129,7 +129,7 @@ def select_fastest_doh_resolver():
             try:
                 response = session.get(url + encoded,
                     params={'ct': 'application/dns-message'},
-                    headers={'accept': 'application/dns-message'}, timeout=(3, 5))
+                    headers={'accept': 'application/dns-message'}, timeout=(1.5, 2))
                 if response.status_code != 200 or not is_dns_message_content_type(response.headers.get('content-type')):
                     continue
                 answer = dns.message.from_wire(response.content)
