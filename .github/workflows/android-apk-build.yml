@@ -67,7 +67,7 @@ jobs:
           apks=(app/build/outputs/apk/debug/SilanGuard-v1.0.46-universal-debug-build${GITHUB_RUN_NUMBER}.apk)
           test "${#apks[@]}" -eq 1
           for apk in "${apks[@]}"; do
-            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='45' versionName='1.0.46'"
+            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='46' versionName='1.0.46'"
             "$BUILD_TOOLS/zipalign" -c -v 4 "$apk"
             "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
             sha256sum "$apk"
@@ -143,7 +143,7 @@ jobs:
           apks=(app/build/outputs/apk/release/SilanGuard-v1.0.46-universal-release-build${GITHUB_RUN_NUMBER}.apk)
           test "${#apks[@]}" -eq 1
           for apk in "${apks[@]}"; do
-            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='45' versionName='1.0.46'"
+            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='46' versionName='1.0.46'"
             "$BUILD_TOOLS/zipalign" -c -v 4 "$apk"
             "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
             sha256sum "$apk"
