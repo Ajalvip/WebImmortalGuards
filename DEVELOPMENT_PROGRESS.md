@@ -405,3 +405,11 @@ When continuing this project in a future conversation:
 - Verification status at commit time: pending the GitHub Actions run for this exact commit. No APK is considered built or tested until that run completes successfully.
 - Remaining Phase 1 work: verify CI; continue service lifecycle diagnostics and device-level disconnect testing; evaluate IPv6/AAAA support before changing the IPv4-only outbound socket design.
 - Next implementation slice: after CI passes, add focused tests for DNS response parsing/error cases and inspect a maintainable way to expose service/proxy health without changing the existing screen structure.
+
+
+### 2026-12-03 — Build 48 failure analysis and correction
+- Checked GitHub Actions run 48 for commit `e031020b0a0bb016c0265f6750a9fd55b043cdba`.
+- Python unit tests passed (12/12); Android Gradle configuration failed before compilation because the same ABI list was configured in both `defaultConfig.ndk.abiFilters` and `splits.abi`.
+- Removed the redundant `ndk.abiFilters` declaration. ABI targeting remains defined by the existing four-way `splits.abi` block, so the intended four architecture-specific APK outputs remain.
+- No UI, menu, application behavior, Python dependencies, or supported ABI targets intentionally changed.
+- Next: rerun CI on this correction; verify all four debug APKs, metadata, alignment and signatures. Signed release still depends on owner-configured persistent keystore secrets.
