@@ -249,3 +249,58 @@ class ProxyReadinessTests(unittest.TestCase):
         smlwb.server_ready_event.set()
         smlwb.stop_event.set()
         self.assertFalse(smlwb.is_ready())
+
+
+class DoHWireForwardingTests(unittest.TestCase):
+    class FakeSession:
+        def __init__(self, response):
+            self.response = response
+            self.trust_env = True
+            self.closed = False
+            self.request = None
+
+        def get(self, *args, **kwargs):
+            self.request = (args, kwargs)
+            return self.response
+
+        def close(self):
+            self.closed = True
+
+    def test_forwards_raw_dns_query_and_returns_matching_validated_reply(self):
+        query = smlwb.dns.message.make_query("example.test", "A")
+        answer = smlwb.dns.message.make_response(query)
+        answer.answer.append(
+            smlwb.dns.rrset.from_text("example.test.", 60, "IN", "A", "192.0.2.44")
+        )
+        response = mock.Mock(
+            status_code=200,
+            headers={"content-type": "application/dns-message"},
+            content=answer.to_wire()
+        )
+        session = self.FakeSession(response)
+        with mock.patch.object(smlwb.requests, "Session", return_value=session), \
+             mock.patch.object(smlwb, "DNS_url", "https://resolver.example/dns-query?dns="):
+            wire = smlwb.resolve_dns_wire(query.to_wire())
+        self.assertIsNotNone(wire)
+        parsed = smlwb.dns.message.from_wire(wire)
+        self.assertEqual(query.id, parsed.id)
+        self.assertEqual(query.question, parsed.question)
+        self.assertEqual("192.0.2.44", parsed.answer[0][0].address)
+        self.assertFalse(session.trust_env)
+        self.assertTrue(session.closed)
+        self.assertEqual((2, 3), session.request[1]["timeout"])
+
+    def test_rejects_mismatched_dns_reply(self):
+        query = smlwb.dns.message.make_query("example.test", "A")
+        other = smlwb.dns.message.make_query("other.test", "A")
+        answer = smlwb.dns.message.make_response(other)
+        response = mock.Mock(
+            status_code=200,
+            headers={"content-type": "application/dns-message"},
+            content=answer.to_wire()
+        )
+        session = self.FakeSession(response)
+        with mock.patch.object(smlwb.requests, "Session", return_value=session), \
+             mock.patch.object(smlwb, "DNS_url", "https://resolver.example/dns-query?dns="):
+            self.assertIsNone(smlwb.resolve_dns_wire(query.to_wire()))
+        self.assertTrue(session.closed)
