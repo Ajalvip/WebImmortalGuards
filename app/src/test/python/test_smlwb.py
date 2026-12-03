@@ -152,12 +152,6 @@ class DnsOverHttpsTimeoutTests(unittest.TestCase):
         self.assertEqual((5, 10), doh.req.get.call_args.kwargs["timeout"])
 
 
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DNSContentTypeTests(unittest.TestCase):
     def test_accepts_dns_wire_media_type_variants(self):
         for value in (
@@ -225,3 +219,7 @@ class UpstreamFailureCleanupTests(unittest.TestCase):
         with smlwb.active_sockets_lock:
             self.assertNotIn(client, smlwb.active_sockets)
             self.assertNotIn(upstream, smlwb.active_sockets)
+
+
+if __name__ == "__main__":
+    unittest.main()
