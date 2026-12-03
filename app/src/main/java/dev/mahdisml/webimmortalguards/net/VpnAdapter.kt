@@ -83,6 +83,13 @@ class VpnAdapter {
 
     @Synchronized
     fun isOn(): Boolean {
-        return pythonJob?.isActive == true && pythonModule != null
+        if (pythonJob?.isActive != true) return false
+        val module = pythonModule ?: return false
+        return try {
+            module.callAttr("is_ready").toBoolean()
+        } catch (error: Exception) {
+            Log.w("SilanGuard", "Unable to read Python proxy readiness", error)
+            false
+        }
     }
 }
