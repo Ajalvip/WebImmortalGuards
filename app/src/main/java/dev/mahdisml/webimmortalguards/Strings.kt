@@ -1,8 +1,8 @@
 package dev.mahdisml.webimmortalguards
 
 object Strings {
-    const val version_code = 46
-    const val version = "1.0.46"
+    const val version_code = 47
+    const val version = "1.0.47"
     const val app_name = "سیلانگارد"
     const val greeting_image_des = "Greeting"
     const val greeting_text = "سیلانگارد یک ابزار آزمایشی برای محافظت در برابر دست‌کاری DNS است. این برنامه VPN کامل نیست و IP شما را مخفی نمی‌کند."
@@ -14,7 +14,8 @@ object Strings {
     const val setting_back = "Back"
     const val setting_mahdisml = "Mahdisml Logo"
     const val setting_1 = "DNS Server (DoH) :"
-    const val setting_1_1 = "Auto Mode"
+    const val setting_1_1 = "حالت پیش‌فرض"
+    const val setting_mode_server = "حالت انتخاب DNS"
 
     //constraints
 
