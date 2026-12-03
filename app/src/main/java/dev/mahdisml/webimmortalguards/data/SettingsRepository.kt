@@ -18,4 +18,7 @@ class SettingsRepository (ctx:Context) {
     suspend fun setGreetingsState(state:Boolean){
         core.save("greeting_passed",state.toString())
     }
+    suspend fun getConnectionMode(): String = core.load("connection_mode")?.takeIf { it == "server" } ?: "default"
+
+    suspend fun setConnectionMode(mode: String) { core.save("connection_mode", if (mode == "server") "server" else "default") }
 }
