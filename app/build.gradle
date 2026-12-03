@@ -19,8 +19,8 @@ android {
         applicationId "ir.silan.guard.guard"
         minSdk 29
         targetSdk 33
-        versionCode 49
-        versionName "1.0.49"
+        versionCode 50
+        versionName "1.0.50"
 
         // Chaquopy requires ABI filters here. Android ABI splits conflict with
         // this setting, so build one compatible APK containing all supported ABIs.
@@ -112,3 +112,21 @@ dependencies {
     debugImplementation 'androidx.compose.ui:ui-tooling'
     debugImplementation 'androidx.compose.ui:ui-test-manifest'
 }
+
+def vazirmatnResDir = file("$buildDir/generated/res/vazirmatn")
+def vazirmatnFont = file("$vazirmatnResDir/font/vazirmatn_regular.ttf")
+tasks.register("downloadVazirmatnFont") {
+    outputs.file(vazirmatnFont)
+    doLast {
+        if (!vazirmatnFont.exists()) {
+            vazirmatnFont.parentFile.mkdirs()
+            def fontUrl = new URL("https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Regular.ttf")
+            fontUrl.withInputStream { input -> vazirmatnFont.withOutputStream { output -> output << input } }
+        }
+        if (!vazirmatnFont.exists() || vazirmatnFont.length() < 10000) {
+            throw new GradleException("Vazirmatn font download failed or returned an invalid file")
+        }
+    }
+}
+android.sourceSets.main.res.srcDir(vazirmatnResDir)
+tasks.named("preBuild").configure { dependsOn("downloadVazirmatnFont") }
