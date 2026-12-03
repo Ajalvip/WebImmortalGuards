@@ -23,7 +23,7 @@ class VpnAdapter {
     private var generation = 0L
 
     @Synchronized
-    fun start() {
+    fun start(mode: String = "default") {
         if (pythonJob?.isActive == true) return
 
         generation += 1
@@ -34,6 +34,7 @@ class VpnAdapter {
                 val shouldStart = synchronized(this@VpnAdapter) {
                     if (generation == runGeneration) {
                         module.callAttr("reset")
+                        module.callAttr("configure_connection_mode", if (mode == "server") "server" else "default")
                         pythonModule = module
                         true
                     } else {
