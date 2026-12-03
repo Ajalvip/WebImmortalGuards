@@ -443,3 +443,15 @@ When continuing this project in a future conversation:
 - CI build and tests are pending for the latest commit. No APK is considered ready until the exact head's workflow passes and the standalone APK asset is confirmed.
 - The reported long-running connection drop remains a separate open device-level issue.
 - All changes remain on `ci/android-apk-build-20261202`; `master` was not modified.
+
+
+### 2026-12-03 — Phase 1, updates 3 and 4: DoH media validation and proxy error cleanup
+- Update 3: added a focused DNS-over-HTTPS media-type validator. It accepts the standard `application/dns-message` media type case-insensitively and with legal parameters/whitespace, while rejecting missing or unrelated content types.
+- Added deterministic tests for valid media-type variants and invalid/missing values; no external DNS requests are used.
+- Update 4: hardened the upstream CONNECT failure path so a disconnected client or failed attempt to send HTTP 502 cannot bypass cleanup. Both client and upstream sockets are closed and removed from the tracked-socket registry in a `finally` block.
+- Added a mocked regression test covering DNS resolution failure followed by a client-side broken pipe; it asserts that no upstream connect is attempted and both sockets are cleaned up. Corrected the test request framing to use actual CRLF bytes.
+- Bumped app version to `1.0.45` / versionCode `45`; synchronized Gradle, displayed version constants, and CI APK/release naming and metadata checks.
+- No Compose screens, menus, navigation, application ID, supported ABIs, or protocol claims were changed.
+- Changes are committed on the working branch. Verification is pending the workflow run for the final branch head; no v1.0.45 APK is claimed yet.
+- The user-reported long-running connection drop remains open and still requires a physical-device retest with service/proxy logs.
+- All changes remain on `ci/android-apk-build-20261202`; `master` remains untouched.
