@@ -512,3 +512,14 @@ When continuing this project in a future conversation:
 - CI correction commit: `fec12f08c76c981455dbdb174405f81f9eb7581e`.
 - A fresh workflow run should verify APK package/version, zip alignment, signature and publish the debug artifact/release. Build 84 itself produced no downloadable artifact because the verification step failed.
 - Device-level sustained-connectivity verification remains outstanding; this CI result does not establish that the previously reported disconnect is fixed.
+
+
+### 2026-12-03 — Phase 2: selectable measured DoH resolver mode (v1.0.47)
+- Added a selector in the existing DNS settings row for the existing default mode or measured DoH server mode; the choice is stored through the existing encrypted DataStore settings.
+- Passed the selected mode through the VPN controller/service/adapter to the Python runtime and persisted it for Android sticky-service restoration.
+- Added an allowlist of documented Cloudflare and Google DoH endpoints. In server mode, the Python runtime performs bounded HTTPS DNS queries, validates response media type and DNS transaction/question/rcode/answer before comparing measured latency, then selects the lowest-latency valid resolver. If all probes fail, it falls back to the existing RethinkDNS endpoint. Default mode retains existing resolver behavior.
+- Added bootstrap IP entries for the allowlisted DoH hosts to avoid recursive hostname resolution through the selected resolver.
+- Added pure unit tests for the allowlist and measured selector. No public proxy feed, VLESS/VMess engine, or general-purpose tunnel was added.
+- Bumped app version to 1.0.47 / versionCode 47 and synchronized CI metadata checks and artifact names.
+- The UI change is limited to the existing DNS settings control. DNS does not guarantee access to applications blocked at the network layer. Resolver performance and sustained connectivity still require physical-device testing.
+- All changes are on `ci/android-apk-build-20261202`; `master` remains untouched. CI verification is pending.
