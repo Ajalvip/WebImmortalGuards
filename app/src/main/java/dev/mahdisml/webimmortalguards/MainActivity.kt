@@ -65,7 +65,11 @@ class MainActivity : ComponentActivity() {
  val ctx=LocalContext.current; val vm:MainViewModel=viewModel()
  LaunchedEffect(Unit){vm.checkVpnState(ctx);vm.loadConnectionMode(ctx)}
  var firstResume by remember{mutableStateOf(true)}
- AppCore.OnLifecycleEvent{_,event->if(event==Lifecycle.Event.ON_RESUME){if(!firstResume)vm.checkVpnState(ctx) else firstResume=false}}
+ AppCore.OnLifecycleEvent(onEvent = { _, event ->
+  if (event == Lifecycle.Event.ON_RESUME) {
+   if (!firstResume) vm.checkVpnState(ctx) else firstResume = false
+  }
+ })
  Column(Modifier.fillMaxSize().background(Page).verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally){
   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
    BrandMark(Modifier.size(48.dp)); Spacer(Modifier.width(12.dp))
