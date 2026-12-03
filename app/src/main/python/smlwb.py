@@ -338,9 +338,13 @@ class ThreadedServer(object):
             if is_logging:
                 print(repr(e))
             response_data = b'HTTP/1.1 502 Bad Gateway\r\nProxy-agent: MyProxy/1.0\r\n\r\n'
-            client_socket.sendall(response_data)
-            close_tracked_socket(client_socket)
-            close_tracked_socket(server_socket)
+            try:
+                client_socket.sendall(response_data)
+            except Exception:
+                pass
+            finally:
+                close_tracked_socket(client_socket)
+                close_tracked_socket(server_socket)
             return None
 
     def my_upstream(self, client_sock):
