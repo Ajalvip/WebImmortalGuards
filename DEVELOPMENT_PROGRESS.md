@@ -462,3 +462,43 @@ When continuing this project in a future conversation:
 - Replaced the malformed continuation with one valid line-continuation backslash. No runtime source, UI, menus, navigation, application identity, or supported ABI configuration changed.
 - Fix commit: `ff7de416bb44441b6faf7cc9f5a784940aa6e7b4`.
 - A fresh CI run is expected from this branch commit. APK readiness remains unconfirmed until Python tests, Gradle build, APK verification, and artifact/release publication complete successfully.
+
+
+### 2026-12-03 — Three-stage update: proxy readiness, measured server ranking, and engine scope
+- Rechecked the latest verified base before this update: branch head `ab30842263d50df2bfe23038852ad510902d81bc`; Build 73 completed successfully on that exact head and published a universal debug APK. The working branch was 73 commits ahead of `master`, 0 behind; master remained `ccb44b803b534e15be551ad0304406d6f7768573`.
+- Stage 1 — actual local proxy readiness:
+  - Added a Python readiness event that is set only after the local TCP listener successfully enters listen state and cleared on shutdown/reset.
+  - Added `is_ready()` and three tests for not-ready, ready, and stopped states.
+  - Android adapter now queries Python readiness instead of treating an active coroutine/module reference as proof of a working listener.
+  - Android service records a separate `connection_ready` preference and polls readiness for up to 10 seconds after interface setup. It reports connected only after both the Android interface and local proxy are ready; it stops and clears the requested state if the proxy never becomes ready.
+  - `VpnController.isOn()` now reads this readiness state instead of inferring connection state from the presence of any notification.
+- Stage 2 — measured-only server ranking foundation:
+  - Added `app/src/main/python/server_ranking.py` with the agreed weighting: speed 25, stability 25, latency 20, connection success 15, source trust 10, freshness 5.
+  - Scores use only supplied measurements; missing values remain unknown and are omitted from the weighted denominator. Freshness decays over 24 hours. Invalid negative measurements and out-of-range percentages are rejected.
+  - Added five unit tests. This is a ranking primitive only; no public server discovery, automatic connection, or server switching is enabled.
+- Stage 3 — protocol/engine scope review:
+  - Added `NETWORK_ENGINE_SCOPE.md` documenting why general-purpose tunnel engines and public proxy-node feeds are not being added to a DNS-protection app before the existing disconnect issue is resolved and product scope is confirmed.
+  - The safe next boundary is explicitly limited to documented DoH resolver discovery, validated DNS replies, provenance, measurements, and user consent. No protocol selector or new tunneling engine was added.
+- Bumped app version to `1.0.46` / versionCode `46` and synchronized Gradle, displayed version constants, and CI artifact/release names.
+- No Compose screens, menus, navigation, layout, application ID, supported ABIs, or current protocol behavior were changed.
+- Commits for this update:
+  - `1c87c217df8827ca5ae5ac3dbed5048b1a09fb54` — Python proxy readiness state.
+  - `19e5604a2337ba4967bd79d28a104947dadeaa3a` — proxy readiness tests.
+  - `7835bdd8dc761c14b482bc14a1bb846c99b5bb52` — Android adapter readiness query.
+  - `a8980f0c92c0c7b3337e184ddd151a4415d2bb25` — bounded service readiness check and status persistence.
+  - `58e77b822a69747e77b6e908491566e90b29553c` — report readiness rather than notification presence.
+  - `a23c73ab55ba48486c6c691ba1487a9ce656f487` — measured-only server ranking.
+  - `d4e7d17460151491e8375d51d9bea31615a2030c` — ranking tests.
+  - `63960b8e7afcdc5c1c7d23dde3ac409367912d10` — displayed version 1.0.46.
+  - `44c310b7e6418d727feb78985c5e29b7fe12437f` — Android version 1.0.46.
+  - `825a4d56d20a7b3c088e79c89affa266ce402d0b` — CI version/name synchronization.
+  - `f8c498fd491b65850febca4cbacd24a11c84e7ef` — network engine scope decision.
+- Verification status: pending the GitHub Actions run for the final branch head after this progress-log update. The new Python tests, Android unit tests, Gradle build, APK metadata/signature checks, and standalone APK publication must all pass before v1.0.46 is called build-ready.
+- Device limitation: readiness telemetry can detect that the local proxy listener never becomes ready, but it does not prove sustained internet connectivity or resolve the previously reported delayed disconnect. Real-device tests are still required.
+- Signing limitation unchanged: persistent release signing secrets have not been verified/configured; expect a debug APK only unless the workflow confirms otherwise.
+- All changes remain on `ci/android-apk-build-20261202`; `master` has not been modified.
+
+## Updated immediate next actions
+1. Check the latest CI run for the exact final branch head and fix any failures before sharing an APK.
+2. On a physical Android device, test startup, wait for the UI's ready state, leave the app/clear it from Recents, and observe whether the VPN notification and connectivity remain; capture logs if it disconnects.
+3. Next implement only DoH resolver discovery/validation with provenance and explicit user consent; do not introduce public proxy-node feeds or general-purpose tunnel protocols in this DNS-protection scope.
