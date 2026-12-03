@@ -179,6 +179,7 @@ def select_fastest_doh_resolver():
                     params={'ct': 'application/dns-message'},
                     headers={'accept': 'application/dns-message'}, timeout=(1.5, 2))
                 if response.status_code != 200 or not is_dns_message_content_type(response.headers.get('content-type')):
+                    record_resolver_result(resolver_id, False, error='invalid HTTP status or DNS content type')
                     continue
                 answer = dns.message.from_wire(response.content)
                 if extract_valid_ipv4_answer(answer, query_message) is None:
@@ -602,6 +603,7 @@ def main():
 def stop():
     global server_instance
     stop_event.set()
+    close_doh_session()
     current_server = server_instance
     if current_server is not None:
         current_server.shutdown()
