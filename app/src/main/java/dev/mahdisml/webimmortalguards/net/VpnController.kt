@@ -14,10 +14,11 @@ import kotlinx.coroutines.cancel
 class VpnController (private val ctx: Context) {
     private var controllerScope: CoroutineScope? = null
 
-    fun startVpn(){
+    fun startVpn(mode: String = "default"){
         controllerScope?.cancel("stop")
         val startServiceIntent = Intent(ctx, VpnService::class.java)
         startServiceIntent.action = start_action
+        startServiceIntent.putExtra("connection_mode", if (mode == "server") "server" else "default")
         ContextCompat.startForegroundService(ctx, startServiceIntent)
     }
     fun endVpn(){
