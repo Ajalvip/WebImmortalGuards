@@ -607,3 +607,5 @@ When continuing this project in a future conversation:
 - No public proxy subscriptions, proxy tunnel engine, anti-filter fragmentation behavior, or general traffic tunneling were added. DNS-only routing scope and existing UI/navigation remain unchanged.
 - Verification is pending the CI run for the final branch head. Real-device DNS and sustained-connectivity testing remains required; no physical-device success is claimed.
 - All changes remain on `ci/android-apk-build-20261202`; do not merge to master without explicit approval.
+
+- Follow-up hardening: updated legacy DoH wire tests to assert that the shared session remains open across queries, and explicitly closes the shared session when the engine stops. Also records invalid HTTP/content-type resolver probe results in health telemetry. Commits: tests `e044cb980d45b65210da5aee6fdf711ace10e9e6`; session cleanup/telemetry `db0dae17dab8cb2edea10352c19943d8e61e1253`.
