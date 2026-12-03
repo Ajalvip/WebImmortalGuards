@@ -31,4 +31,10 @@ class VpnController (private val ctx: Context) {
         return ctx.getSharedPreferences("silangard_vpn_state", Context.MODE_PRIVATE)
             .getBoolean("connection_ready", false)
     }
+
+    fun isRequestedOrReady(): Boolean {
+        val state = ctx.getSharedPreferences("silangard_vpn_state", Context.MODE_PRIVATE)
+        return state.getBoolean("connection_requested", false) ||
+            state.getBoolean("connection_ready", false)
+    }
 }
