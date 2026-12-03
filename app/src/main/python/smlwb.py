@@ -131,19 +131,15 @@ class DnsOverFragment:
 
             if ans.status_code == 200 and ans.headers.get('content-type') == 'application/dns-message':
                 answer_msg = dns.message.from_wire(ans.content)
-
-                resolved_ip = None
-                for x in answer_msg.answer:
-                    if x.rdtype == dns.rdatatype.A:
-                        resolved_ip = x[0].address
-                        store_dns_cache(server_name, resolved_ip, x.ttl)
-                        if is_logging:
-                            print("################# DNS Cache is : ####################")
-                            print(DNS_cache)
-                            # later.
-                            print("#####################################################")
-                        break
+                validated_answer = extract_valid_ipv4_answer(answer_msg, query_message)
+                if validated_answer is None:
+                    if is_logging:
+                        print('Rejected mismatched or unsuccessful DNS response')
+                    return None
+                resolved_ip, answer_ttl = validated_answer
+                store_dns_cache(server_name, resolved_ip, answer_ttl)
                 if is_logging:
+                    print('DNS response validated and cached')
                     print(f'online DNS --> Resolved {server_name} to {resolved_ip}')
                 return resolved_ip
             else:
