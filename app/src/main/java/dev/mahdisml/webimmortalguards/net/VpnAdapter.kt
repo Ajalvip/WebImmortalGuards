@@ -82,6 +82,17 @@ class VpnAdapter {
         job?.cancel()
     }
 
+    fun resolveDnsQuery(query: ByteArray): ByteArray? {
+        val module = pythonModule ?: return null
+        if (pythonJob?.isActive != true) return null
+        return try {
+            module.callAttr("resolve_dns_wire", query).toJava(ByteArray::class.java)
+        } catch (error: Exception) {
+            Log.w("SilanGuard", "DoH DNS packet resolution failed", error)
+            null
+        }
+    }
+
     @Synchronized
     fun isOn(): Boolean {
         if (pythonJob?.isActive != true) return false
