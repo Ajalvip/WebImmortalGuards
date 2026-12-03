@@ -47,7 +47,7 @@ class MainViewModel : ViewModel() {
                 vpnController = VpnController(ctx)
             }
             vpnController?.let {
-                vpnState = it.isOn()
+                vpnState = it.isRequestedOrReady()
             }
         }
     }
