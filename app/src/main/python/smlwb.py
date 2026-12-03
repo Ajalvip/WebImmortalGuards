@@ -74,6 +74,14 @@ def store_dns_cache(server_name, resolved_ip, ttl_seconds):
         DNS_cache[server_name] = (resolved_ip, time.monotonic() + ttl)
 
 
+def is_dns_message_content_type(content_type):
+    """Accept the DNS wire media type with case/parameter variations."""
+    if not isinstance(content_type, str):
+        return False
+    media_type = content_type.split(';', 1)[0].strip().lower()
+    return media_type == 'application/dns-message'
+
+
 def extract_valid_ipv4_answer(answer_message, query_message):
     if answer_message.id != query_message.id:
         return None
@@ -129,7 +137,7 @@ class DnsOverFragment:
             ans = self.req.get(query_url, params=query_params, headers={'accept': 'application/dns-message'},
                                proxies=self.fragment_proxy, timeout=(5, 10))
 
-            if ans.status_code == 200 and ans.headers.get('content-type') == 'application/dns-message':
+            if ans.status_code == 200 and is_dns_message_content_type(ans.headers.get('content-type')):
                 answer_msg = dns.message.from_wire(ans.content)
                 validated_answer = extract_valid_ipv4_answer(answer_msg, query_message)
                 if validated_answer is None:
