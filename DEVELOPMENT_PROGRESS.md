@@ -424,3 +424,10 @@ When continuing this project in a future conversation:
 - No Compose UI, menus, screens, application ID, Python proxy behavior, or supported ABI list was intentionally changed.
 - Verification is pending for the new commit. No APK is considered built until the new GitHub Actions run succeeds and its artifact is verified.
 - All changes remain on `ci/android-apk-build-20261202`; `master` remains untouched.
+
+
+### 2026-12-03 — Standalone APK download asset
+- Added a GitHub Release publishing step for the already-verified universal debug APK on every successful branch build, alongside the normal Actions artifact ZIP.
+- Each build receives a unique prerelease tag and a direct `.apk` asset URL; the debug build remains clearly distinguished from a stable, persistently signed release.
+- No app source, Compose UI, menus, application ID, supported ABIs, or runtime behavior changed.
+- The workflow update is on `ci/android-apk-build-20261202` only. A direct download URL must not be shared until the new run succeeds and the release asset is confirmed to exist.
