@@ -502,3 +502,13 @@ When continuing this project in a future conversation:
 1. Check the latest CI run for the exact final branch head and fix any failures before sharing an APK.
 2. On a physical Android device, test startup, wait for the UI's ready state, leave the app/clear it from Recents, and observe whether the VPN notification and connectivity remain; capture logs if it disconnects.
 3. Next implement only DoH resolver discovery/validation with provenance and explicit user consent; do not introduce public proxy-node feeds or general-purpose tunnel protocols in this DNS-protection scope.
+
+
+### 2026-12-03 — Build 84 failure analysis and CI correction
+- Inspected GitHub Actions run 84 (`47100522407`) on commit `f8c498fd491b65850febca4cbacd24a11c84e7ef`.
+- All 29 Python unit tests passed and `./gradlew --no-daemon clean testDebugUnitTest assembleDebug` completed with `BUILD SUCCESSFUL`; Kotlin compilation and Android unit-test task also completed.
+- The APK verification step failed before artifact upload because the workflow still expected `versionCode='45'` while the v1.0.46 APK correctly reports `versionCode='46'`. The workflow had this stale check in both debug and signed-release verification.
+- Corrected both workflow assertions to versionCode 46. No application source, UI, menus, navigation, or runtime behavior changed.
+- CI correction commit: `fec12f08c76c981455dbdb174405f81f9eb7581e`.
+- A fresh workflow run should verify APK package/version, zip alignment, signature and publish the debug artifact/release. Build 84 itself produced no downloadable artifact because the verification step failed.
+- Device-level sustained-connectivity verification remains outstanding; this CI result does not establish that the previously reported disconnect is fixed.
