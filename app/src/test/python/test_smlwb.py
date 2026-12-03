@@ -176,7 +176,7 @@ class UpstreamFailureCleanupTests(unittest.TestCase):
             self.responses = []
 
         def recv(self, _size):
-            return b"CONNECT unresolved.example:443 HTTP/1.1\\r\\n\\r\\n"
+            return b"CONNECT unresolved.example:443 HTTP/1.1\r\n\r\n"
 
         def sendall(self, data):
             self.responses.append(data)
