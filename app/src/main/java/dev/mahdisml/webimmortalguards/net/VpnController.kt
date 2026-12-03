@@ -25,7 +25,7 @@ class VpnController (private val ctx: Context) {
         controllerScope?.cancel("stop")
         val stopServiceIntent = Intent(ctx, VpnService::class.java)
         stopServiceIntent.action = stop_action
-        ContextCompat.startForegroundService(ctx, stopServiceIntent)
+        ctx.startService(stopServiceIntent)
     }
     fun isOn(): Boolean {
         return ctx.getSharedPreferences("silangard_vpn_state", Context.MODE_PRIVATE)
