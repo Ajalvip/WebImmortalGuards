@@ -553,3 +553,13 @@ When continuing this project in a future conversation:
 - Scope/limitations: this implementation routes DNS only; it does not tunnel arbitrary application traffic or hide the device IP. The current packet forwarder handles IPv4 UDP DNS; IPv6 DNS and TCP DNS fallback still need explicit implementation and tests. DNS resolution cannot guarantee access to apps blocked at the network layer. Real-device tests are mandatory to verify DNS replies, app connectivity, startup, background persistence, and behavior after removing the app from Recents.
 - Signing remains debug-only unless the workflow independently confirms persistent release signing secrets. No private signing credentials are requested or stored.
 - All changes remain on ci/android-apk-build-20261202; do not merge to master without explicit approval.
+
+
+### 2026-12-03 — SilanGuard launcher identity refresh (v1.0.49)
+- Converted the approved SilanGuard shield-and-lock concept into a scalable Android adaptive launcher icon using a native VectorDrawable foreground and deep-navy background with cyan/green security accents.
+- Updated both adaptive launcher variants to use the new foreground asset. The manifest already references these resources, so no manifest or navigation changes were needed.
+- Kept the app's existing UI, menus, splash screen, and application ID unchanged.
+- Bumped app version to 1.0.49 / versionCode 49 and synchronized CI APK/release naming and metadata checks to trigger a fresh APK build.
+- Added app/src/main/res/drawable/ic_silangard_launcher_foreground.xml and updated the two mipmap-anydpi-v26 adaptive icon XML files plus values/ic_launcher_background.xml.
+- Verification is pending the CI run for the final commit. The adaptive icon has not yet been confirmed on a physical Android launcher.
+- All changes remain on ci/android-apk-build-20261202; master is unchanged.
