@@ -69,5 +69,53 @@ class FragmentationTests(unittest.TestCase):
         self.assertEqual([b""], fake_socket.parts)
 
 
+
+class DNSCacheTests(unittest.TestCase):
+    def setUp(self):
+        with smlwb.DNS_cache_lock:
+            smlwb.DNS_cache.clear()
+
+    def tearDown(self):
+        with smlwb.DNS_cache_lock:
+            smlwb.DNS_cache.clear()
+
+    def test_cache_hit_before_ttl_expiry(self):
+        with mock.patch.object(smlwb.time, "monotonic", return_value=100.0):
+            smlwb.store_dns_cache("example.test", "192.0.2.1", 10)
+        with mock.patch.object(smlwb.time, "monotonic", return_value=109.9):
+            self.assertEqual("192.0.2.1", smlwb.get_cached_dns("example.test"))
+
+    def test_expired_entry_is_removed(self):
+        with mock.patch.object(smlwb.time, "monotonic", return_value=100.0):
+            smlwb.store_dns_cache("example.test", "192.0.2.1", 5)
+        with mock.patch.object(smlwb.time, "monotonic", return_value=105.0):
+            self.assertIsNone(smlwb.get_cached_dns("example.test"))
+        self.assertNotIn("example.test", smlwb.DNS_cache)
+
+    def test_zero_ttl_is_clamped_to_one_second(self):
+        with mock.patch.object(smlwb.time, "monotonic", return_value=100.0):
+            smlwb.store_dns_cache("example.test", "192.0.2.1", 0)
+        with mock.patch.object(smlwb.time, "monotonic", return_value=100.9):
+            self.assertEqual("192.0.2.1", smlwb.get_cached_dns("example.test"))
+        with mock.patch.object(smlwb.time, "monotonic", return_value=101.0):
+            self.assertIsNone(smlwb.get_cached_dns("example.test"))
+
+
+class DnsOverHttpsTimeoutTests(unittest.TestCase):
+    def test_query_uses_bounded_timeout_and_returns_none_on_timeout(self):
+        doh = smlwb.DnsOverFragment()
+        self.addCleanup(doh.req.close)
+        doh.req.get = mock.Mock(side_effect=smlwb.requests.Timeout("simulated timeout"))
+
+        with mock.patch.object(smlwb.dns.message, "make_query") as make_query:
+            make_query.return_value.to_wire.return_value = b"query"
+            with mock.patch.object(smlwb.base64, "urlsafe_b64encode", return_value=b"YWJj="):
+                self.assertIsNone(doh.query("timeout.example"))
+
+        self.assertEqual((5, 10), doh.req.get.call_args.kwargs["timeout"])
+
+
+
+
 if __name__ == "__main__":
     unittest.main()

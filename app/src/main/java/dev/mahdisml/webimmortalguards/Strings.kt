@@ -1,8 +1,8 @@
 package dev.mahdisml.webimmortalguards
 
 object Strings {
-    const val version_code = 41
-    const val version = "1.0.41"
+    const val version_code = 42
+    const val version = "1.0.42"
     const val app_name = "سیلانگارد"
     const val greeting_image_des = "Greeting"
     const val greeting_text = "سیلانگارد یک ابزار آزمایشی برای محافظت در برابر دست‌کاری DNS است. این برنامه VPN کامل نیست و IP شما را مخفی نمی‌کند."

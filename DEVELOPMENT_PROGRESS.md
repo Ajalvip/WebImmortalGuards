@@ -392,3 +392,16 @@ When continuing this project in a future conversation:
 3. Compare measured APK sizes and perform on-device install, update, startup, VPN service, DNS/DoH, and disconnect tests.
 4. Continue diagnosing the reported connection drop independently; APK size work does not resolve that issue.
 5. Keep all work on `ci/android-apk-build-20261202`; do not merge to `master` without explicit approval.
+
+
+### 2026-12-03 — Phase 1, update 1: DNS cache and DoH timeout regression coverage
+- Rechecked the working branch head before editing: `a997a29c508517321bb4a3fbfaca90decff09474`. The repository default/master branch was not changed.
+- Refactored the existing DNS cache lookup/store into small synchronized helpers without changing the existing TTL policy (monotonic expiry and a one-second minimum TTL).
+- Added deterministic Python tests for cache hits before expiry, stale-entry removal at expiry, and the minimum TTL.
+- Added a mocked DNS-over-HTTPS timeout test that verifies the existing bounded connect/read timeout tuple and graceful `None` result. No external DNS/network request is made by this test.
+- Bumped app version to `1.0.42` / versionCode `42`.
+- Updated CI so every branch update runs Python tests, Android unit tests, and builds/verifies four ABI-specific debug APKs even when the persistent signing key is not configured. Signed optimized release APKs are built and published only when the four persistent signing secrets are present. This keeps a testable APK build available per update without pretending an ephemeral debug signature is suitable for seamless app updates.
+- Existing Compose screens, menu layout, app identity, Python dependencies, supported ABIs, and user-facing behavior were not intentionally changed in this update.
+- Verification status at commit time: pending the GitHub Actions run for this exact commit. No APK is considered built or tested until that run completes successfully.
+- Remaining Phase 1 work: verify CI; continue service lifecycle diagnostics and device-level disconnect testing; evaluate IPv6/AAAA support before changing the IPv4-only outbound socket design.
+- Next implementation slice: after CI passes, add focused tests for DNS response parsing/error cases and inspect a maintainable way to expose service/proxy health without changing the existing screen structure.

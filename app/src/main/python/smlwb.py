@@ -53,6 +53,27 @@ def close_tracked_socket(sock):
         pass
 
 
+def get_cached_dns(server_name):
+    """Return a non-expired cached IPv4 answer, removing stale entries."""
+    now = time.monotonic()
+    with DNS_cache_lock:
+        cache_entry = DNS_cache.get(server_name)
+        if cache_entry is None:
+            return None
+        cache_ip, expires_at = cache_entry
+        if now < expires_at:
+            return cache_ip
+        DNS_cache.pop(server_name, None)
+        return None
+
+
+def store_dns_cache(server_name, resolved_ip, ttl_seconds):
+    """Store an IPv4 answer using its DNS TTL and a monotonic expiry clock."""
+    ttl = max(1, int(ttl_seconds))
+    with DNS_cache_lock:
+        DNS_cache[server_name] = (resolved_ip, time.monotonic() + ttl)
+
+
 class DnsOverFragment:
     def __init__(self):
         self.url = DNS_url
@@ -69,16 +90,11 @@ class DnsOverFragment:
                 print('offline DNS -->', server_name, offline_ip)
             return offline_ip
 
-        now = time.monotonic()
-        with DNS_cache_lock:
-            cache_entry = DNS_cache.get(server_name)
-            if cache_entry is not None:
-                cache_ip, expires_at = cache_entry
-                if now < expires_at:
-                    if is_logging:
-                        print('cached DNS -->', server_name, cache_ip)
-                    return cache_ip
-                DNS_cache.pop(server_name, None)
+        cached_ip = get_cached_dns(server_name)
+        if cached_ip is not None:
+            if is_logging:
+                print('cached DNS -->', server_name, cached_ip)
+            return cached_ip
 
         query_params = {
             'type': 'A',
@@ -103,9 +119,7 @@ class DnsOverFragment:
                 for x in answer_msg.answer:
                     if x.rdtype == dns.rdatatype.A:
                         resolved_ip = x[0].address
-                        ttl_seconds = max(1, int(x.ttl))
-                        with DNS_cache_lock:
-                            DNS_cache[server_name] = (resolved_ip, time.monotonic() + ttl_seconds)
+                        store_dns_cache(server_name, resolved_ip, x.ttl)
                         if is_logging:
                             print("################# DNS Cache is : ####################")
                             print(DNS_cache)
