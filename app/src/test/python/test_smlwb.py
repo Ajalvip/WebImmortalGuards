@@ -223,3 +223,29 @@ class UpstreamFailureCleanupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProxyReadinessTests(unittest.TestCase):
+    def setUp(self):
+        smlwb.server_ready_event.clear()
+        smlwb.stop_event.clear()
+        smlwb.server_instance = None
+
+    def tearDown(self):
+        smlwb.server_ready_event.clear()
+        smlwb.stop_event.clear()
+        smlwb.server_instance = None
+
+    def test_not_ready_before_listener_is_bound(self):
+        self.assertFalse(smlwb.is_ready())
+
+    def test_ready_only_when_server_exists_and_listener_is_active(self):
+        smlwb.server_instance = object()
+        smlwb.server_ready_event.set()
+        self.assertTrue(smlwb.is_ready())
+
+    def test_stopped_server_is_not_ready(self):
+        smlwb.server_instance = object()
+        smlwb.server_ready_event.set()
+        smlwb.stop_event.set()
+        self.assertFalse(smlwb.is_ready())
