@@ -43,6 +43,55 @@ active_sockets_lock = threading.Lock()
 server_instance = None
 server_ready_event = threading.Event()
 
+# Reuse one TLS/HTTP session for DoH queries to benefit from keep-alive.
+_doh_session = None
+_doh_session_lock = threading.Lock()
+selected_resolver_id = None
+resolver_health = {}
+resolver_health_lock = threading.Lock()
+
+
+def get_doh_session():
+    global _doh_session
+    with _doh_session_lock:
+        if _doh_session is None:
+            _doh_session = requests.Session()
+            _doh_session.trust_env = False
+        return _doh_session
+
+
+def close_doh_session():
+    global _doh_session
+    with _doh_session_lock:
+        current = _doh_session
+        _doh_session = None
+    if current is not None:
+        try:
+            current.close()
+        except Exception:
+            pass
+
+
+def record_resolver_result(resolver_id, success, latency_ms=None, error=None):
+    with resolver_health_lock:
+        item = resolver_health.setdefault(resolver_id, {
+            'successes': 0, 'failures': 0, 'last_success_ms': None,
+            'last_error': None, 'last_checked_monotonic': None
+        })
+        item['last_checked_monotonic'] = time.monotonic()
+        if success:
+            item['successes'] += 1
+            item['last_success_ms'] = round(float(latency_ms), 2) if latency_ms is not None else None
+            item['last_error'] = None
+        else:
+            item['failures'] += 1
+            item['last_error'] = str(error or 'invalid or unsuccessful DoH response')[:160]
+
+
+def get_resolver_health_snapshot():
+    with resolver_health_lock:
+        return {key: dict(value) for key, value in resolver_health.items()}
+
 
 def register_socket(sock):
     with active_sockets_lock:
@@ -113,18 +162,17 @@ def configure_connection_mode(mode):
 
 def select_fastest_doh_resolver():
     """Select the fastest allowlisted DoH endpoint with a validated DNS reply."""
-    global DNS_url
+    global DNS_url, selected_resolver_id
     DNS_url = DEFAULT_DNS_URL
+    selected_resolver_id = None
     if connection_mode != 'server':
         return {'selected': 'default', 'latency_ms': None}
     query_message = dns.message.make_query('example.com', 'A')
     query_wire = query_message.to_wire()
     encoded = base64.urlsafe_b64encode(query_wire).decode('utf-8').rstrip('=')
-    session = requests.Session()
-    session.trust_env = False
+    session = get_doh_session()
     candidates = []
-    try:
-        for resolver_id, url in RESOLVER_PROFILES.items():
+    for resolver_id, url in RESOLVER_PROFILES.items():
             started = time.monotonic()
             try:
                 response = session.get(url + encoded,
@@ -135,15 +183,17 @@ def select_fastest_doh_resolver():
                 answer = dns.message.from_wire(response.content)
                 if extract_valid_ipv4_answer(answer, query_message) is None:
                     continue
-                candidates.append({'resolver_id': resolver_id, 'latency_ms': (time.monotonic() - started) * 1000.0, 'valid': True})
-            except Exception:
+                latency = (time.monotonic() - started) * 1000.0
+                candidates.append({'resolver_id': resolver_id, 'latency_ms': latency, 'valid': True})
+                record_resolver_result(resolver_id, True, latency_ms=latency)
+            except Exception as error:
+                record_resolver_result(resolver_id, False, error=error)
                 continue
-    finally:
-        session.close()
     resolver_id = select_fastest(candidates)
     if resolver_id is None:
         return {'selected': 'default-fallback', 'latency_ms': None}
     latency = next(item['latency_ms'] for item in candidates if item['resolver_id'] == resolver_id)
+    selected_resolver_id = resolver_id
     DNS_url = RESOLVER_PROFILES[resolver_id]
     return {'selected': resolver_id, 'latency_ms': round(latency, 2)}
 
@@ -327,6 +377,7 @@ class ThreadedServer(object):
             self.DoH.req.close()
         except Exception:
             pass
+        close_doh_session()
 
     def handle_client_request(self, client_socket):
         data = client_socket.recv(16384)
@@ -465,47 +516,71 @@ def send_data_in_fragment(data, sock):
 
 
 def reset():
-    global server_instance
+    global server_instance, selected_resolver_id, DNS_url
     if server_instance is None:
         server_ready_event.clear()
         stop_event.clear()
+        selected_resolver_id = None
+        DNS_url = DEFAULT_DNS_URL
+        close_doh_session()
 
 
 def resolve_dns_wire(query_wire):
-    """Resolve one raw DNS query over the selected HTTPS DoH endpoint."""
-    session = None
+    """Resolve DNS using the selected allowlisted DoH endpoint with bounded fallback."""
     try:
         query_message = dns.message.from_wire(bytes(query_wire))
         if not query_message.question or (query_message.flags & dns.flags.QR):
             return None
         encoded = base64.urlsafe_b64encode(query_message.to_wire()).decode('ascii').rstrip('=')
-        session = requests.Session()
-        session.trust_env = False
-        response = session.get(
-            DNS_url + encoded,
-            params={'ct': 'application/dns-message'},
-            headers={'accept': 'application/dns-message'},
-            timeout=(2, 3)
-        )
-        if response.status_code != 200 or not is_dns_message_content_type(response.headers.get('content-type')):
-            return None
-        answer = dns.message.from_wire(response.content)
-        if answer.id != query_message.id:
-            return None
-        if not (answer.flags & dns.flags.QR):
-            return None
-        if answer.rcode() not in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
-            return None
-        if answer.question != query_message.question:
-            return None
-        return answer.to_wire()
+
+        if connection_mode == 'server':
+            ordered_ids = []
+            if selected_resolver_id in RESOLVERS:
+                ordered_ids.append(selected_resolver_id)
+            ordered_ids.extend(item for item in RESOLVERS if item not in ordered_ids)
+            candidates = [(item, RESOLVER_PROFILES[item]) for item in ordered_ids]
+            # Keep the existing default resolver as the final safety fallback.
+            candidates.append(('default-fallback', DEFAULT_DNS_URL))
+        else:
+            candidates = [('default', DEFAULT_DNS_URL)]
+
+        session = get_doh_session()
+        for resolver_id, url in candidates:
+            started = time.monotonic()
+            try:
+                response = session.get(
+                    url + encoded,
+                    params={'ct': 'application/dns-message'},
+                    headers={'accept': 'application/dns-message'},
+                    timeout=(2, 3)
+                )
+                if response.status_code != 200:
+                    raise ValueError('HTTP status ' + str(response.status_code))
+                if not is_dns_message_content_type(response.headers.get('content-type')):
+                    raise ValueError('unexpected DNS response content type')
+                answer = dns.message.from_wire(response.content)
+                if answer.id != query_message.id:
+                    raise ValueError('DNS transaction ID mismatch')
+                if not (answer.flags & dns.flags.QR):
+                    raise ValueError('DNS response flag missing')
+                if answer.rcode() not in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
+                    raise ValueError('DNS response code is not supported')
+                if answer.question != query_message.question:
+                    raise ValueError('DNS question mismatch')
+                latency = (time.monotonic() - started) * 1000.0
+                if resolver_id in RESOLVERS:
+                    record_resolver_result(resolver_id, True, latency_ms=latency)
+                return answer.to_wire()
+            except Exception as error:
+                if resolver_id in RESOLVERS:
+                    record_resolver_result(resolver_id, False, error=error)
+                if is_logging:
+                    print('DoH resolver failed:', resolver_id, repr(error))
+        return None
     except Exception as error:
         if is_logging:
-            print('DoH wire query failed:', repr(error))
+            print('DoH wire query rejected:', repr(error))
         return None
-    finally:
-        if session is not None:
-            session.close()
 
 
 def is_ready():
