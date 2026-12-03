@@ -278,7 +278,8 @@ class DoHWireForwardingTests(unittest.TestCase):
             content=answer.to_wire()
         )
         session = self.FakeSession(response)
-        with mock.patch.object(smlwb.requests, "Session", return_value=session), \
+        session.trust_env = False
+        with mock.patch.object(smlwb, "get_doh_session", return_value=session), \
              mock.patch.object(smlwb, "DNS_url", "https://resolver.example/dns-query?dns="):
             wire = smlwb.resolve_dns_wire(query.to_wire())
         self.assertIsNotNone(wire)
@@ -287,7 +288,7 @@ class DoHWireForwardingTests(unittest.TestCase):
         self.assertEqual(query.question, parsed.question)
         self.assertEqual("192.0.2.44", parsed.answer[0][0].address)
         self.assertFalse(session.trust_env)
-        self.assertTrue(session.closed)
+        self.assertFalse(session.closed)
         self.assertEqual((2, 3), session.request[1]["timeout"])
 
     def test_rejects_mismatched_dns_reply(self):
@@ -300,10 +301,11 @@ class DoHWireForwardingTests(unittest.TestCase):
             content=answer.to_wire()
         )
         session = self.FakeSession(response)
-        with mock.patch.object(smlwb.requests, "Session", return_value=session), \
+        session.trust_env = False
+        with mock.patch.object(smlwb, "get_doh_session", return_value=session), \
              mock.patch.object(smlwb, "DNS_url", "https://resolver.example/dns-query?dns="):
             self.assertIsNone(smlwb.resolve_dns_wire(query.to_wire()))
-        self.assertTrue(session.closed)
+        self.assertFalse(session.closed)
 
 
 class DohSessionAndFallbackTests(unittest.TestCase):
