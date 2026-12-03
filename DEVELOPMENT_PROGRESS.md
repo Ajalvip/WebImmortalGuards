@@ -563,3 +563,14 @@ When continuing this project in a future conversation:
 - Added app/src/main/res/drawable/ic_silangard_launcher_foreground.xml and updated the two mipmap-anydpi-v26 adaptive icon XML files plus values/ic_launcher_background.xml.
 - Verification is pending the CI run for the final commit. The adaptive icon has not yet been confirmed on a physical Android launcher.
 - All changes remain on ci/android-apk-build-20261202; master is unchanged.
+
+
+### 2026-12-03 — UI refresh and Vazirmatn typography (v1.0.50)
+- Rebuilt the greeting, home and settings screens with a consistent minimal dark-navy palette, cyan/green accents, rounded cards, clearer hierarchy, larger touch controls, Persian copy and RTL layout. Preserved existing navigation and the existing ViewModel callbacks for VPN start/stop, page navigation and persisted DNS mode selection.
+- Reused the SilanGuard shield/lock vector as the brand mark in the welcome, home, settings and Android splash surfaces; the launcher adaptive icon already points to the same artwork.
+- Replaced the old Ubuntu/Roboto typography mapping with Vazirmatn throughout Compose Material typography. Gradle downloads the pinned v33.003 regular TTF from the official project's jsDelivr distribution into generated Android resources before preBuild; the font license is included in app resources.
+- Changed the settings mode selector to two explicit selectable cards while preserving the same persisted default/server values and toggle operation.
+- Added explicit DNS-only scope messaging; no networking/service logic was intentionally modified.
+- Bumped app version to 1.0.50 / versionCode 50 and synchronized CI artifact/release names and metadata checks.
+- Build/test verification pending for the final commit. Physical-device visual and functional testing remains required.
+- All changes remain on ci/android-apk-build-20261202; master is unchanged.
