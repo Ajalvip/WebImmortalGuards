@@ -22,6 +22,7 @@ object Strings {
     const val package_name = "ir.silan.guard.guard"
     const val channel_id = "web_guards_channel"
     const val vpn_address = "10.0.0.2"
+    const val dns_address = "10.0.0.1"
     const val start_action = "ir.silan.guard.guard.action.startforeground"
     const val stop_action = "ir.silan.guard.guard.action.stopforeground"
 }
