@@ -77,7 +77,7 @@ class VpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            start_action -> startVpn(startId, intent.getStringExtra("connection_mode"))
+            start_action -> startVpn(startId, intent?.getStringExtra("connection_mode"))
             stop_action -> {
                 setConnectionRequested(false)
                 stopVpn(clearRequestedState = false)
