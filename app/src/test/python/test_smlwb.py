@@ -209,7 +209,7 @@ class UpstreamFailureCleanupTests(unittest.TestCase):
         upstream = self.FakeUpstream()
         with smlwb.active_sockets_lock:
             smlwb.active_sockets.clear()
-        with mock.patch.object(smlwb.socket, "socket", return_value=upstream), \\
+        with mock.patch.object(smlwb.socket, "socket", return_value=upstream), \
              mock.patch.object(smlwb.socket, "inet_aton", side_effect=OSError("not IPv4")):
             result = server.handle_client_request(client)
         self.assertIsNone(result)
