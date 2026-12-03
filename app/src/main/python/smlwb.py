@@ -471,23 +471,57 @@ def reset():
         stop_event.clear()
 
 
+def resolve_dns_wire(query_wire):
+    """Resolve one raw DNS query over the selected HTTPS DoH endpoint."""
+    session = None
+    try:
+        query_message = dns.message.from_wire(bytes(query_wire))
+        if not query_message.question or (query_message.flags & dns.flags.QR):
+            return None
+        encoded = base64.urlsafe_b64encode(query_message.to_wire()).decode('ascii').rstrip('=')
+        session = requests.Session()
+        session.trust_env = False
+        response = session.get(
+            DNS_url + encoded,
+            params={'ct': 'application/dns-message'},
+            headers={'accept': 'application/dns-message'},
+            timeout=(2, 3)
+        )
+        if response.status_code != 200 or not is_dns_message_content_type(response.headers.get('content-type')):
+            return None
+        answer = dns.message.from_wire(response.content)
+        if answer.id != query_message.id:
+            return None
+        if not (answer.flags & dns.flags.QR):
+            return None
+        if answer.rcode() not in (dns.rcode.NOERROR, dns.rcode.NXDOMAIN):
+            return None
+        if answer.question != query_message.question:
+            return None
+        return answer.to_wire()
+    except Exception as error:
+        if is_logging:
+            print('DoH wire query failed:', repr(error))
+        return None
+    finally:
+        if session is not None:
+            session.close()
+
+
 def is_ready():
-    """Return true only after the local proxy socket is listening."""
-    return server_instance is not None and server_ready_event.is_set() and not stop_event.is_set()
+    """Return true after the selected DoH resolver is initialized."""
+    return server_ready_event.is_set() and not stop_event.is_set()
 
 
 def main():
-    global server_instance
     selection = select_fastest_doh_resolver()
     if is_logging:
         print('DoH resolver selection:', selection)
-    print("Now listening at: 127.0.0.1:" + str(listen_PORT))
-    server_instance = ThreadedServer('', listen_PORT)
+    server_ready_event.set()
     try:
-        server_instance.listen()
+        stop_event.wait()
     finally:
-        server_instance.shutdown()
-        server_instance = None
+        server_ready_event.clear()
 
 
 def stop():
