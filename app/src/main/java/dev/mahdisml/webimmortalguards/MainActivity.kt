@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mahdisml.webimmortalguards.Strings.setting_1
 import dev.mahdisml.webimmortalguards.Strings.setting_1_1
+import dev.mahdisml.webimmortalguards.Strings.setting_mode_server
 import dev.mahdisml.webimmortalguards.Strings.version
 import dev.mahdisml.webimmortalguards.core.AppCore
 import dev.mahdisml.webimmortalguards.core.AppCore.Companion.coloredShadow
@@ -253,6 +254,9 @@ fun Settings() {
     val mainViewModel:MainViewModel = viewModel()
 
     var logoState by remember { mutableStateOf(0) }
+    val ctx = LocalContext.current
+
+    LaunchedEffect(Unit) { mainViewModel.loadConnectionMode(ctx) }
 
     BackHandler {
         mainViewModel.pageState = 1
@@ -301,7 +305,7 @@ fun Settings() {
                         border = BorderStroke(1.dp, Gold)
                     ) {
                         Text(
-                            text = setting_1_1,
+                            text = if (mainViewModel.connectionMode == "server") setting_mode_server else setting_1_1,
                             textAlign = TextAlign.Center
                         )
                     }
