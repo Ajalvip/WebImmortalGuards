@@ -18,6 +18,9 @@ class MainViewModel : ViewModel() {
     private var greetingsDoneJob: Job? = null
     private var vpnController : VpnController? = null
 
+    var connectionMode: String by mutableStateOf("default")
+            private set
+
     var vpnState :Boolean by mutableStateOf(false)
             private set
 
@@ -31,7 +34,7 @@ class MainViewModel : ViewModel() {
                 vpnController?.endVpn()
                 false
             } else {
-                vpnController?.startVpn()
+                vpnController?.startVpn(connectionMode)
                 true
             }
         }else{
@@ -47,6 +50,15 @@ class MainViewModel : ViewModel() {
                 vpnState = it.isOn()
             }
         }
+    }
+
+    fun loadConnectionMode(ctx: Context) {
+        viewModelScope.launch { connectionMode = SettingsRepository(ctx).getConnectionMode() }
+    }
+
+    fun toggleConnectionMode(ctx: Context) {
+        connectionMode = if (connectionMode == "default") "server" else "default"
+        viewModelScope.launch { SettingsRepository(ctx).setConnectionMode(connectionMode) }
     }
 
     fun checkPageState(ctx:Context){
