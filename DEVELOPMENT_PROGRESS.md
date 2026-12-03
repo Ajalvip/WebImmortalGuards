@@ -579,3 +579,19 @@ When continuing this project in a future conversation:
 - Final implementation commits: MainActivity redesign `f8e1dab658221b44eb9490e102dc2bd32b956219`; Vazirmatn typography `6b8c57acb11c5b3805ea63772cbe2fd978e00f40`; palette `77b028d67700f6466ab2af804c39b0036c77ecc8`; theme `3323acb9c35e13b90b39a55a4733d883262c2db2`; pinned font Gradle task `9d1bff383b320a4c78e38bffd011b6c36d8476db`; CI/version metadata `335521f149e7f390d262b0cfd16f23a4ef6467e4` and `6238ac0ad4bd0a16b9780fbe42774e2a8c588198`; splash logo `ff8b3ab53e78152e56e4418f30b6dabe486c8451`; font license `1f4d25e2ae2606c7e6ef6fd09d00512d18811ec1`; version-label fix `f1fa5cf0389fb43a0b1adcda6c48a0e44ecfbc5b`.
 - Build 126 (v1.0.49 launcher icon) completed successfully on its own earlier revision; it does not verify this UI/font update.
 - The latest full UI/font revision still requires its own CI result. The app is not yet ready to distribute as v1.0.50 until Python tests, Gradle/Compose compilation, APK metadata, alignment, signature and release-asset checks pass.
+
+
+### 2026-12-03 — Build 139 failure diagnosis and v1.0.51 compile correction
+- Re-read this progress log and verified branch head before continuing. Build 139 on commit 4669069529e846479b6bb2e664df28379e12aef9 failed at Kotlin compilation; all 35 Python tests passed and the Vazirmatn download task succeeded.
+- Compiler errors were localized to the Compose theme function-type declaration and the lifecycle observer call site in MainActivity. Corrected the function type to `content: @Composable () -> Unit` and made the lifecycle callback argument explicit.
+- Bumped app version to 1.0.51 / versionCode 51 and synchronized Gradle, displayed version constants, and all CI artifact/release names and metadata assertions.
+- Commits: Theme fix 8a97a894e5b3038b0f0aa62c3e5fc1f5874c749c; lifecycle call clarification 2e67f47a97dcdf6c16f640aac81f287fa127f6a0; Strings version 8583d6b12c9df47eae784aad1860a9078272467d; Gradle version 14cbd0a36228b1526e229703becd9234bc8e7b78; CI version synchronization 66f0ed1198b445fa9224574a8145dfc2297554d3.
+- A fresh CI run is required for the exact final head. No APK is considered ready until Kotlin compilation, Android tests, APK metadata, zip alignment, signature and release asset checks pass.
+- No physical Android device is available for lifecycle/network testing in this workflow.
+- All changes remain on ci/android-apk-build-20261202; master is unchanged.
+
+### 2026-12-03 — Reference-project review: Intra and Hiddify
+- Reviewed the official Jigsaw-Code/Intra DoH resolver and tunnel integration source, including response telemetry, explicit DoH status reporting, validated probe replies, bounded TCP/TLS behavior, confirmed-IP fallback and session lifecycle patterns.
+- Reviewed hiddify/hiddify-app README and project scope. Its automatic latency-based endpoint choice and explicit connection-state presentation are useful product patterns, but its sing-box/Xray multi-protocol proxy engine is outside SilanGuard's DNS-only scope and is not being integrated.
+- Direct code reuse from Hiddify is not approved pending a clear applicable license review; prefer independent implementation of compatible DNS-only reliability patterns.
+- Proposed safe adoption: per-query DoH result telemetry, health state with last-success/last-error, bounded retry/fallback between the documented DoH allowlist, network-change re-probing, and DNS response validation for both A and AAAA. These require tests and must not imply general traffic tunneling or bypass guarantees.
