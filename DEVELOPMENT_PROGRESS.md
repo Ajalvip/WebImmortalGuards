@@ -431,3 +431,15 @@ When continuing this project in a future conversation:
 - Each build receives a unique prerelease tag and a direct `.apk` asset URL; the debug build remains clearly distinguished from a stable, persistently signed release.
 - No app source, Compose UI, menus, application ID, supported ABIs, or runtime behavior changed.
 - The workflow update is on `ci/android-apk-build-20261202` only. A direct download URL must not be shared until the new run succeeds and the release asset is confirmed to exist.
+
+
+### 2026-12-03 — Phase 1, update 2: validate DNS-over-HTTPS responses
+- Added validation before accepting or caching DNS-over-HTTPS replies: transaction ID, DNS response flag, NOERROR response code, echoed question, and A-record owner name must match the query.
+- Cache insertion now uses the TTL from the validated matching A RRset only. Invalid or unsuccessful replies are not cached.
+- Added six deterministic tests for a valid IPv4 answer/TTL and rejection of mismatched transaction ID, mismatched question, NXDOMAIN, missing response flag, and unrelated answer name.
+- Corrected displayed version constants (previously 1.0.42 while Gradle built 1.0.43); bumped to 1.0.44 / versionCode 44 and synchronized CI APK names and metadata checks.
+- Commits: DNS helper `5ebca6a756e0b03f565c15f88f531dede246a1f2`; DNS validation integration `9f226b8c9a41052b58f98a0482f0d9b507205cba`; tests `4144e0fc50aef6d9b2a45c34a80fe188ffacef53`; Gradle version `d67e1708bc489d9292ec27e6315af1fb3eefba0d`; displayed version `38a48137473b64f026ec252193b8b78ef8caa193`; workflow `62136a388a5feb178bf3b89db1799d12cb32e162`.
+- No Compose screens, menus, navigation, application ID, supported ABIs, or protocol claims changed.
+- CI build and tests are pending for the latest commit. No APK is considered ready until the exact head's workflow passes and the standalone APK asset is confirmed.
+- The reported long-running connection drop remains a separate open device-level issue.
+- All changes remain on `ci/android-apk-build-20261202`; `master` was not modified.
