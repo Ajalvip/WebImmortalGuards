@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
   }
   Spacer(Modifier.height(18.dp))
   Text("سیلانگارد فقط درخواست‌های DNS را محافظت می‌کند؛ VPN کامل نیست و IP را مخفی نمی‌کند.",Modifier.fillMaxWidth().padding(horizontal=8.dp),color=TextMuted,fontSize=11.sp,lineHeight=20.sp,textAlign=TextAlign.Center)
-  Spacer(Modifier.height(16.dp));Text("نسخه \${Strings.version}",color=TextMuted.copy(alpha=.7f),fontSize=11.sp)
+  Spacer(Modifier.height(16.dp));Text("نسخه ${Strings.version}",color=TextMuted.copy(alpha=.7f),fontSize=11.sp)
  }
 }
 @Composable fun Settings() {
@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
    Column(Modifier.padding(20.dp)){Text("دربارهٔ سیلانگارد",color=TextMain,fontSize=16.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Text("این برنامه برای محافظت از درخواست‌های DNS طراحی شده است. ترافیک عمومی برنامه‌ها را تونل نمی‌کند و دسترسی به سرویس‌های مسدودشده را تضمین نمی‌کند.",color=TextMuted,fontSize=12.sp,lineHeight=22.sp)}
   }
   Spacer(Modifier.height(30.dp))
-  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){BrandMark(Modifier.size(62.dp));Spacer(Modifier.height(10.dp));Text(Strings.app_name,color=TextMain,fontWeight=FontWeight.SemiBold,fontSize=15.sp);Text("نسخه \${Strings.version}",color=TextMuted,fontSize=11.sp)}
+  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){BrandMark(Modifier.size(62.dp));Spacer(Modifier.height(10.dp));Text(Strings.app_name,color=TextMain,fontWeight=FontWeight.SemiBold,fontSize=15.sp);Text("نسخه ${Strings.version}",color=TextMuted,fontSize=11.sp)}
  }
 }
 @Composable private fun ModeOption(title:String,description:String,selected:Boolean,onClick:()->Unit){
