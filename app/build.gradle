@@ -22,6 +22,12 @@ android {
         versionCode 42
         versionName "1.0.42"
 
+        // Chaquopy requires ABI filters here. Android ABI splits conflict with
+        // this setting, so build one compatible APK containing all supported ABIs.
+        ndk {
+            abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+        }
+
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary true
@@ -38,16 +44,8 @@ android {
         }
     }
 
-    // Package native/Python runtime libraries only for the target CPU architecture.
-    // Every supported ABI gets its own APK; no app feature or protocol code is removed.
-    splits {
-        abi {
-            enable true
-            reset()
-            include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
-            universalApk false
-        }
-    }
+    // Chaquopy's required ndk.abiFilters cannot be combined with Android ABI splits.
+    // Keep all four supported CPU architectures in the single debug/release APK.
 
     signingConfigs {
         stable {
