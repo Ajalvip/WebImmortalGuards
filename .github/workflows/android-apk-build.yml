@@ -56,7 +56,7 @@ jobs:
             find app/build/outputs/apk/debug -maxdepth 2 -type f -print
             exit 1
           }
-          cp "${outputs[0]}" "app/build/outputs/apk/debug/SilanGuard-v1.0.47-universal-debug-build${GITHUB_RUN_NUMBER}.apk"
+          cp "${outputs[0]}" "app/build/outputs/apk/debug/SilanGuard-v1.0.48-universal-debug-build${GITHUB_RUN_NUMBER}.apk"
 
       - name: Verify debug APK package, version, alignment, signature, and sizes
         shell: bash
@@ -64,10 +64,10 @@ jobs:
           set -euo pipefail
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           shopt -s nullglob
-          apks=(app/build/outputs/apk/debug/SilanGuard-v1.0.47-universal-debug-build${GITHUB_RUN_NUMBER}.apk)
+          apks=(app/build/outputs/apk/debug/SilanGuard-v1.0.48-universal-debug-build${GITHUB_RUN_NUMBER}.apk)
           test "${#apks[@]}" -eq 1
           for apk in "${apks[@]}"; do
-            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='47' versionName='1.0.47'"
+            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='48' versionName='1.0.48'"
             "$BUILD_TOOLS/zipalign" -c -v 4 "$apk"
             "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
             sha256sum "$apk"
@@ -77,19 +77,19 @@ jobs:
       - name: Upload per-update debug APKs
         uses: actions/upload-artifact@v4
         with:
-          name: SilanGuard-v1.0.47-universal-debug-build${{ github.run_number }}
-          path: app/build/outputs/apk/debug/SilanGuard-v1.0.47-universal-debug-build${{ github.run_number }}.apk
+          name: SilanGuard-v1.0.48-universal-debug-build${{ github.run_number }}
+          path: app/build/outputs/apk/debug/SilanGuard-v1.0.48-universal-debug-build${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish standalone debug APK download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: silangard-debug-v1.0.47-build${{ github.run_number }}
-          name: SilanGuard v1.0.47 — standalone debug APK (build ${{ github.run_number }})
+          tag_name: silangard-debug-v1.0.48-build${{ github.run_number }}
+          name: SilanGuard v1.0.48 — standalone debug APK (build ${{ github.run_number }})
           prerelease: true
           make_latest: false
-          files: app/build/outputs/apk/debug/SilanGuard-v1.0.47-universal-debug-build${{ github.run_number }}.apk
+          files: app/build/outputs/apk/debug/SilanGuard-v1.0.48-universal-debug-build${{ github.run_number }}.apk
           fail_on_unmatched_files: true
           overwrite_files: true
 
@@ -131,7 +131,7 @@ jobs:
             ls -lah app/build/outputs/apk/release/ || true
             exit 1
           }
-          cp "${outputs[0]}" "app/build/outputs/apk/release/SilanGuard-v1.0.47-universal-release-build${GITHUB_RUN_NUMBER}.apk"
+          cp "${outputs[0]}" "app/build/outputs/apk/release/SilanGuard-v1.0.48-universal-release-build${GITHUB_RUN_NUMBER}.apk"
 
       - name: Verify and publish signed release APKs
         if: steps.signing.outputs.available == 'true'
@@ -140,10 +140,10 @@ jobs:
           set -euo pipefail
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           shopt -s nullglob
-          apks=(app/build/outputs/apk/release/SilanGuard-v1.0.47-universal-release-build${GITHUB_RUN_NUMBER}.apk)
+          apks=(app/build/outputs/apk/release/SilanGuard-v1.0.48-universal-release-build${GITHUB_RUN_NUMBER}.apk)
           test "${#apks[@]}" -eq 1
           for apk in "${apks[@]}"; do
-            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='47' versionName='1.0.47'"
+            "$BUILD_TOOLS/aapt" dump badging "$apk" | grep -F "package: name='ir.silan.guard.guard' versionCode='48' versionName='1.0.48'"
             "$BUILD_TOOLS/zipalign" -c -v 4 "$apk"
             "$BUILD_TOOLS/apksigner" verify --verbose "$apk"
             sha256sum "$apk"
@@ -154,8 +154,8 @@ jobs:
         if: steps.signing.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: SilanGuard-v1.0.47-universal-release-build${{ github.run_number }}
-          path: app/build/outputs/apk/release/SilanGuard-v1.0.47-universal-release-build${{ github.run_number }}.apk
+          name: SilanGuard-v1.0.48-universal-release-build${{ github.run_number }}
+          path: app/build/outputs/apk/release/SilanGuard-v1.0.48-universal-release-build${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 90
 
@@ -163,10 +163,10 @@ jobs:
         if: steps.signing.outputs.available == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: silangard-v1.0.47-build${{ github.run_number }}
-          name: SilanGuard v1.0.47 — signed ABI APKs (build ${{ github.run_number }})
+          tag_name: silangard-v1.0.48-build${{ github.run_number }}
+          name: SilanGuard v1.0.48 — signed ABI APKs (build ${{ github.run_number }})
           prerelease: true
           make_latest: false
-          files: app/build/outputs/apk/release/SilanGuard-v1.0.47-*-release-build${{ github.run_number }}.apk
+          files: app/build/outputs/apk/release/SilanGuard-v1.0.48-*-release-build${{ github.run_number }}.apk
           fail_on_unmatched_files: true
           overwrite_files: true
