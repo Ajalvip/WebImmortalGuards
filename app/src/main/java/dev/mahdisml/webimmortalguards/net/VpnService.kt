@@ -9,7 +9,9 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.ProxyInfo
 import android.net.VpnService
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -29,6 +31,28 @@ class VpnService : VpnService() {
     private val vpnAdapter = VpnAdapter()
     private var vpnInterface: ParcelFileDescriptor? = null
     @Volatile private var starting = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var readinessAttempts = 0
+
+    private val readinessCheck = object : Runnable {
+        override fun run() {
+            if (vpnInterface == null) return
+            if (vpnAdapter.isOn()) {
+                setConnectionReady(true)
+                Log.i("SilanGuard", "VPN interface and local proxy are ready")
+                return
+            }
+            readinessAttempts += 1
+            if (readinessAttempts >= 40) {
+                Log.e("SilanGuard", "Local proxy did not become ready within 10 seconds")
+                setConnectionRequested(false)
+                stopVpn(clearRequestedState = false)
+                stopSelf()
+            } else {
+                mainHandler.postDelayed(this, 250L)
+            }
+        }
+    }
 
     private val statePreferences by lazy {
         getSharedPreferences("silangard_vpn_state", MODE_PRIVATE)
@@ -40,6 +64,10 @@ class VpnService : VpnService() {
 
     private fun isConnectionRequested(): Boolean {
         return statePreferences.getBoolean("connection_requested", false)
+    }
+
+    private fun setConnectionReady(ready: Boolean) {
+        statePreferences.edit().putBoolean("connection_ready", ready).commit()
     }
 
     override fun onCreate() {
@@ -93,6 +121,9 @@ class VpnService : VpnService() {
     @Synchronized
     private fun stopVpn(clearRequestedState: Boolean = true) {
         if (clearRequestedState) setConnectionRequested(false)
+        mainHandler.removeCallbacks(readinessCheck)
+        readinessAttempts = 0
+        setConnectionReady(false)
         starting = false
         vpnAdapter.stop()
 
@@ -118,6 +149,7 @@ class VpnService : VpnService() {
         // Persist the user's explicit request before configuring the tunnel so a
         // system process restart cannot lose the desired state during startup.
         setConnectionRequested(true)
+        setConnectionReady(false)
 
         try {
             if (VpnService.prepare(this) != null) {
@@ -168,6 +200,8 @@ class VpnService : VpnService() {
             vpnAdapter.start()
             setConnectionRequested(true)
             starting = false
+            readinessAttempts = 0
+            mainHandler.postDelayed(readinessCheck, 250L)
         } catch (error: Exception) {
             Log.e("SilanGuard", "VPN service startup failed", error)
             setConnectionRequested(false)
