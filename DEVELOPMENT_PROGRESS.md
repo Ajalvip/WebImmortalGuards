@@ -574,3 +574,8 @@ When continuing this project in a future conversation:
 - Bumped app version to 1.0.50 / versionCode 50 and synchronized CI artifact/release names and metadata checks.
 - Build/test verification pending for the final commit. Physical-device visual and functional testing remains required.
 - All changes remain on ci/android-apk-build-20261202; master is unchanged.
+
+- Follow-up validation before CI: corrected Kotlin version-label interpolation so the displayed app version resolves dynamically; final source head is tracked separately from the earlier concurrent runs.
+- Final implementation commits: MainActivity redesign `f8e1dab658221b44eb9490e102dc2bd32b956219`; Vazirmatn typography `6b8c57acb11c5b3805ea63772cbe2fd978e00f40`; palette `77b028d67700f6466ab2af804c39b0036c77ecc8`; theme `3323acb9c35e13b90b39a55a4733d883262c2db2`; pinned font Gradle task `9d1bff383b320a4c78e38bffd011b6c36d8476db`; CI/version metadata `335521f149e7f390d262b0cfd16f23a4ef6467e4` and `6238ac0ad4bd0a16b9780fbe42774e2a8c588198`; splash logo `ff8b3ab53e78152e56e4418f30b6dabe486c8451`; font license `1f4d25e2ae2606c7e6ef6fd09d00512d18811ec1`; version-label fix `f1fa5cf0389fb43a0b1adcda6c48a0e44ecfbc5b`.
+- Build 126 (v1.0.49 launcher icon) completed successfully on its own earlier revision; it does not verify this UI/font update.
+- The latest full UI/font revision still requires its own CI result. The app is not yet ready to distribute as v1.0.50 until Python tests, Gradle/Compose compilation, APK metadata, alignment, signature and release-asset checks pass.
