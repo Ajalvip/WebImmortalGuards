@@ -101,6 +101,43 @@ class DNSCacheTests(unittest.TestCase):
             self.assertIsNone(smlwb.get_cached_dns("example.test"))
 
 
+class DNSResponseValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.query = smlwb.dns.message.make_query("example.test", "A")
+
+    def test_accepts_matching_successful_ipv4_answer_and_ttl(self):
+        response = smlwb.dns.message.make_response(self.query)
+        response.answer.append(smlwb.dns.rrset.from_text("example.test.", 75, "IN", "A", "192.0.2.25"))
+        self.assertEqual(("192.0.2.25", 75), smlwb.extract_valid_ipv4_answer(response, self.query))
+
+    def test_rejects_mismatched_transaction_id(self):
+        response = smlwb.dns.message.make_response(self.query)
+        response.id = (self.query.id + 1) % 65536
+        response.answer.append(smlwb.dns.rrset.from_text("example.test.", 60, "IN", "A", "192.0.2.25"))
+        self.assertIsNone(smlwb.extract_valid_ipv4_answer(response, self.query))
+
+    def test_rejects_mismatched_question(self):
+        other_query = smlwb.dns.message.make_query("other.test", "A")
+        other_query.id = self.query.id
+        response = smlwb.dns.message.make_response(other_query)
+        response.answer.append(smlwb.dns.rrset.from_text("other.test.", 60, "IN", "A", "192.0.2.25"))
+        self.assertIsNone(smlwb.extract_valid_ipv4_answer(response, self.query))
+
+    def test_rejects_nxdomain_response(self):
+        response = smlwb.dns.message.make_response(self.query)
+        response.set_rcode(smlwb.dns.rcode.NXDOMAIN)
+        self.assertIsNone(smlwb.extract_valid_ipv4_answer(response, self.query))
+
+    def test_rejects_packet_without_response_flag(self):
+        response = smlwb.dns.message.make_response(self.query)
+        response.flags &= ~smlwb.dns.flags.QR
+        self.assertIsNone(smlwb.extract_valid_ipv4_answer(response, self.query))
+
+    def test_rejects_unrelated_answer_name(self):
+        response = smlwb.dns.message.make_response(self.query)
+        response.answer.append(smlwb.dns.rrset.from_text("unrelated.test.", 60, "IN", "A", "192.0.2.25"))
+        self.assertIsNone(smlwb.extract_valid_ipv4_answer(response, self.query))
+
 class DnsOverHttpsTimeoutTests(unittest.TestCase):
     def test_query_uses_bounded_timeout_and_returns_none_on_timeout(self):
         doh = smlwb.DnsOverFragment()
