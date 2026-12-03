@@ -595,3 +595,15 @@ When continuing this project in a future conversation:
 - Reviewed hiddify/hiddify-app README and project scope. Its automatic latency-based endpoint choice and explicit connection-state presentation are useful product patterns, but its sing-box/Xray multi-protocol proxy engine is outside SilanGuard's DNS-only scope and is not being integrated.
 - Direct code reuse from Hiddify is not approved pending a clear applicable license review; prefer independent implementation of compatible DNS-only reliability patterns.
 - Proposed safe adoption: per-query DoH result telemetry, health state with last-success/last-error, bounded retry/fallback between the documented DoH allowlist, network-change re-probing, and DNS response validation for both A and AAAA. These require tests and must not imply general traffic tunneling or bypass guarantees.
+
+
+### 2026-12-03 — DoH session reuse, health telemetry and bounded fallback (v1.0.52)
+- Revalidated the branch head before editing: `cd5d04467e2d10401f77e1f3547e73583ce407ea`; latest CI Build 145 passed on that exact head. Working branch remains `ci/android-apk-build-20261202`; master remains untouched.
+- Added a process-wide reusable HTTPS session for DoH with environment proxy inheritance disabled, so repeated DNS requests can reuse TLS connections.
+- Added in-memory per-resolver health telemetry (success/failure totals, last successful latency, last error, and last-check monotonic time) without logging DNS payloads or user query names.
+- Server mode now tries the measured/selected allowlisted resolver first, then the other documented resolver, and finally the existing default resolver; each request has bounded connect/read timeouts and strict DNS transaction/question/response validation. Default mode continues to use only the default resolver.
+- Added deterministic tests for session reuse, telemetry, bounded fallback and rejection of mismatched responses.
+- Bumped app version to 1.0.52 / versionCode 52 and synchronized Gradle, displayed version constants, and CI APK metadata/release names.
+- No public proxy subscriptions, proxy tunnel engine, anti-filter fragmentation behavior, or general traffic tunneling were added. DNS-only routing scope and existing UI/navigation remain unchanged.
+- Verification is pending the CI run for the final branch head. Real-device DNS and sustained-connectivity testing remains required; no physical-device success is claimed.
+- All changes remain on `ci/android-apk-build-20261202`; do not merge to master without explicit approval.
