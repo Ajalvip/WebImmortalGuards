@@ -304,3 +304,59 @@ class DoHWireForwardingTests(unittest.TestCase):
              mock.patch.object(smlwb, "DNS_url", "https://resolver.example/dns-query?dns="):
             self.assertIsNone(smlwb.resolve_dns_wire(query.to_wire()))
         self.assertTrue(session.closed)
+
+
+class DohSessionAndFallbackTests(unittest.TestCase):
+    def setUp(self):
+        smlwb.close_doh_session()
+        smlwb.configure_connection_mode("server")
+        smlwb.selected_resolver_id = "cloudflare"
+        smlwb.DNS_url = smlwb.RESOLVER_PROFILES["cloudflare"]
+
+    def tearDown(self):
+        smlwb.close_doh_session()
+        smlwb.configure_connection_mode("default")
+
+    def test_shared_session_is_reused_and_environment_proxies_are_disabled(self):
+        first = smlwb.get_doh_session()
+        second = smlwb.get_doh_session()
+        self.assertIs(first, second)
+        self.assertFalse(first.trust_env)
+
+    def test_resolver_health_records_success_and_failure(self):
+        with smlwb.resolver_health_lock:
+            smlwb.resolver_health.clear()
+        smlwb.record_resolver_result("cloudflare", True, latency_ms=12.5)
+        smlwb.record_resolver_result("cloudflare", False, error="timeout")
+        snapshot = smlwb.get_resolver_health_snapshot()["cloudflare"]
+        self.assertEqual(1, snapshot["successes"])
+        self.assertEqual(1, snapshot["failures"])
+        self.assertEqual("timeout", snapshot["last_error"])
+
+    def test_wire_query_falls_back_to_second_resolver_after_failure(self):
+        query = smlwb.dns.message.make_query("example.test", "A")
+        valid = smlwb.dns.message.make_response(query).to_wire()
+        class Response:
+            status_code = 200
+            headers = {"content-type": "application/dns-message"}
+            content = valid
+        session = mock.Mock()
+        session.get.side_effect = [smlwb.requests.Timeout("first timed out"), Response()]
+        with mock.patch.object(smlwb, "get_doh_session", return_value=session):
+            result = smlwb.resolve_dns_wire(query.to_wire())
+        self.assertEqual(valid, result)
+        self.assertEqual(2, session.get.call_count)
+        self.assertEqual((2, 3), session.get.call_args.kwargs["timeout"])
+
+    def test_wire_query_rejects_mismatched_response(self):
+        query = smlwb.dns.message.make_query("example.test", "A")
+        other = smlwb.dns.message.make_query("other.test", "A")
+        response_wire = smlwb.dns.message.make_response(other).to_wire()
+        class Response:
+            status_code = 200
+            headers = {"content-type": "application/dns-message"}
+            content = response_wire
+        session = mock.Mock()
+        session.get.return_value = Response()
+        with mock.patch.object(smlwb, "get_doh_session", return_value=session):
+            self.assertIsNone(smlwb.resolve_dns_wire(query.to_wire()))
