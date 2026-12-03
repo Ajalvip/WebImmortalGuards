@@ -523,3 +523,33 @@ When continuing this project in a future conversation:
 - Bumped app version to 1.0.47 / versionCode 47 and synchronized CI metadata checks and artifact names.
 - The UI change is limited to the existing DNS settings control. DNS does not guarantee access to applications blocked at the network layer. Resolver performance and sustained connectivity still require physical-device testing.
 - All changes are on `ci/android-apk-build-20261202`; `master` remains untouched. CI verification is pending.
+
+
+### 2026-12-03 — Reported total connectivity failure: DNS-only TUN correction (v1.0.48)
+- Rechecked the project handoff log first, then confirmed the working branch head was c4ae8ae53b1ffd8080e9d3b43a66b0c461def0bb, Build 104 was successful on that exact head, and the branch was 104 commits ahead / 0 behind master. Master was not modified.
+- Root cause found in the prior architecture: the Android VPN interface had no route configured for the advertised DNS server and no code read DNS packets from the TUN file descriptor. The local HTTP proxy was also being configured as a system proxy, which does not make arbitrary applications route their traffic through it. This explains why the UI could report a ready local proxy while ordinary apps still had no usable DNS/network path.
+- Replaced the misleading proxy-based VPN setup with a DNS-only TUN path:
+  - The VPN builder now assigns a virtual DNS address (10.0.0.1) and routes only that /32 destination into the VPN. It does not install a default route and does not claim to tunnel all application traffic.
+  - Added DnsPacketForwarder.kt to read IPv4 UDP DNS packets from the TUN descriptor, send the DNS wire query to the selected DoH resolver through the app's normal network (the app package is excluded from its own VPN), and write a correctly addressed/checksummed IPv4/UDP DNS response back to TUN.
+  - Python runtime now exposes resolve_dns_wire, uses bounded HTTPS requests with trust_env=False, and validates DNS transaction ID, response flag, response code, and echoed question before returning a response.
+  - Python readiness now means the DoH resolver selection has completed and the DNS resolver loop is active; it no longer means an unused local HTTP proxy listener is bound.
+  - The service starts the TUN DNS forwarder before marking the connection ready, cleans it up with the VPN descriptor, and allows up to 20 seconds for resolver initialization (server-mode probes are bounded).
+  - UI state now reads connection_requested as well as connection_ready, so resuming the activity during startup no longer makes the switch appear to turn off prematurely.
+  - Stop commands now use startService rather than startForegroundService, avoiding a foreground-service startup deadline for a command whose only purpose is to stop the service.
+- Added deterministic Python tests for raw DNS wire forwarding, response validation, resolver timeout bounds, and cleanup. Existing test coverage remains in place.
+- Version bumped to 1.0.48 / versionCode 48; CI artifact/release names and metadata assertions synchronized.
+- Changed files:
+  - app/src/main/java/dev/mahdisml/webimmortalguards/net/DnsPacketForwarder.kt (new)
+  - app/src/main/java/dev/mahdisml/webimmortalguards/net/VpnService.kt
+  - app/src/main/java/dev/mahdisml/webimmortalguards/net/VpnAdapter.kt
+  - app/src/main/java/dev/mahdisml/webimmortalguards/net/VpnController.kt
+  - app/src/main/java/dev/mahdisml/webimmortalguards/ui/MainViewModel.kt
+  - app/src/main/java/dev/mahdisml/webimmortalguards/Strings.kt
+  - app/src/main/python/smlwb.py
+  - app/src/test/python/test_smlwb.py
+  - app/build.gradle
+  - .github/workflows/android-apk-build.yml
+- Verification: pending CI for this exact revision. Do not treat v1.0.48 as build-ready until Python tests, Kotlin/Gradle tests, APK metadata, alignment, signature and release asset checks pass.
+- Scope/limitations: this implementation routes DNS only; it does not tunnel arbitrary application traffic or hide the device IP. The current packet forwarder handles IPv4 UDP DNS; IPv6 DNS and TCP DNS fallback still need explicit implementation and tests. DNS resolution cannot guarantee access to apps blocked at the network layer. Real-device tests are mandatory to verify DNS replies, app connectivity, startup, background persistence, and behavior after removing the app from Recents.
+- Signing remains debug-only unless the workflow independently confirms persistent release signing secrets. No private signing credentials are requested or stored.
+- All changes remain on ci/android-apk-build-20261202; do not merge to master without explicit approval.
